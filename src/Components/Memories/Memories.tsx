@@ -1,501 +1,1113 @@
-
-import { useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import { AnimatePresence, motion } from "framer-motion";
-import { ArrowLeft, ArrowRight, Camera, Sparkles } from "lucide-react";
+import {
+  Heart,
+  Sparkles,
+  X,
+  ArrowLeft,
+  ArrowRight,
+} from "lucide-react";
 
-interface Memory {
-  image: string;
-  caption: string;
-  date?: string;
+interface PersonMemory {
+  name: string;
+  subtitle: string;
+  message: string;
+  photos: string[];
 }
 
 interface MemoriesProps {
-  memories?: Memory[];
+  name?: string;
   onContinue?: () => void;
 }
 
-const defaultMemories: Memory[] = [
+const people: PersonMemory[] = [
   {
-    image: "https://images.unsplash.com/photo-1529156069898-49953e39b3ac?w=1000",
-    caption: "The moments that became our favourite stories.",
-    date: "A beautiful memory",
+    name: "Urvish Khanchi",
+    subtitle: "A collection of good times",
+    message: "Some people become a part of the story without even trying. Here's to the memories, the laughter and everything in between.",
+    photos: [
+      "https://res.cloudinary.com/dzrvibnxs/image/upload/v1798228439/249ace8a-f865-4c14-af30-70d690a0305f_il0hfm.jpg",
+      "https://res.cloudinary.com/dzrvibnxs/image/upload/v1798228449/bc5e18a8-1bc1-42f0-bb83-48695309ca8f_ibzfn0.jpg",
+      "https://res.cloudinary.com/dzrvibnxs/image/upload/v1798228452/98eec41f-0357-40b3-8440-3470ca5c2786_xebtoj.jpg",
+      "https://res.cloudinary.com/dzrvibnxs/image/upload/v1798228464/b2cf1c98-e394-4d9e-888a-ec6c012060d7_hcqieu.jpg",
+      "https://res.cloudinary.com/dzrvibnxs/image/upload/v1798229165/a7f4aaaa-56c4-4aef-9f4f-528143c66d2b_k3swer.jpg",
+      "https://res.cloudinary.com/dzrvibnxs/image/upload/v1798229166/bddcf52e-44f5-4878-b924-7df28fafdec4_bv6c6o.jpg",
+    ],
   },
   {
-    image: "https://images.unsplash.com/photo-1527529482837-4698179dc6ce?w=1000",
-    caption: "Laughing without needing a reason.",
-    date: "Unforgettable times",
+    name: "Raghav Gupta",
+    subtitle: "Moments worth keeping",
+    message: "Not every memory needs a special occasion. Sometimes, the people around us make an ordinary moment unforgettable.",
+    photos: [
+      "https://res.cloudinary.com/dzrvibnxs/image/upload/v1798228787/d54e58fc-ca15-4ce5-a663-344657f27c40_avzgpi.jpg",
+      "https://res.cloudinary.com/dzrvibnxs/image/upload/v1798228791/47606a22-b689-4c13-82b6-6a9b87dd2f2f_vzo2dm.jpg",
+      "https://res.cloudinary.com/dzrvibnxs/image/upload/v1798228825/a23e4c90-4d63-4368-91ea-910c38375ae6_yc0tsk.jpg",
+      "https://res.cloudinary.com/dzrvibnxs/image/upload/v1798228839/da024b6a-8798-4bc7-a3e4-963ce9149ad7_nbi6y8.jpg",
+    ],
   },
   {
-    image: "https://images.unsplash.com/photo-1511988617509-a57c8a288659?w=1000",
-    caption: "Some people make ordinary days extraordinary.",
-    date: "Forever remembered",
+    name: "Prananjay Aggarwal",
+    subtitle: "A little piece of the journey",
+    message: "Different moments, different memories, one thing in common: they deserve a place in the album.",
+    photos: [
+      "https://res.cloudinary.com/dzrvibnxs/image/upload/v1798229200/077e9ece-7487-41e9-abb6-63beaf1b396d_cb7cmg.jpg",
+      "https://res.cloudinary.com/dzrvibnxs/image/upload/v1798229203/34462d20-4fdf-4a05-bdd4-b68c8ed19179_wjww8r.jpg",
+      "https://res.cloudinary.com/dzrvibnxs/image/upload/v1798229373/7f74f834-aef6-4b92-bb7c-edb7c6a3b6dc_z95xnm.jpg",
+      "https://res.cloudinary.com/dzrvibnxs/image/upload/v1798229375/a0f7e817-d06e-4026-a121-2c1dd8d20bdd_goo9mz.jpg",
+    ],
+  },
+  {
+    name: "Vinay Dhiman",
+    subtitle: "The moments in between",
+    message: "A few snapshots from a journey that keeps giving us reasons to smile.",
+    photos: [
+      "https://res.cloudinary.com/dzrvibnxs/image/upload/v1798229802/ae35f482-f323-4169-aef8-0ddb9a5d5d1a_zbmsqh.jpg",
+      "https://res.cloudinary.com/dzrvibnxs/image/upload/v1798229800/5d670c03-178a-451d-9923-251ab9afdef9_ynrrwr.jpg",
+      "https://res.cloudinary.com/dzrvibnxs/image/upload/v1798229804/6817af7d-8dee-4e9d-ab1e-45a0f6b0a073_m9ocpi.jpg",
+      "https://res.cloudinary.com/dzrvibnxs/image/upload/v1798229807/95bb0f03-1eb2-4e34-897c-faec2cdf2ff0_hsxfsr.jpg",
+      "https://res.cloudinary.com/dzrvibnxs/image/upload/v1798229817/Screenshot_From_2026-12-26_01-46-28_cxgv1t.png",
+    ],
+  },
+  {
+    name: "Cherag Gupta",
+    subtitle: "Good memories, good company",
+    message: "Some frames are too good to leave in a gallery. They belong in a little collection of their own.",
+    photos: [
+      "https://res.cloudinary.com/dzrvibnxs/image/upload/v1798229910/fb63dc09-12c5-4807-ab70-1266ed1aac3a_vlzjqo.jpg",
+      "https://res.cloudinary.com/dzrvibnxs/image/upload/v1798229913/f9a60d00-0ef7-41a0-b7ad-032c5631a560_vxhqy0.jpg",
+      "https://res.cloudinary.com/dzrvibnxs/image/upload/v1798229933/Screenshot_From_2026-12-26_01-48-44_ct61pr.png",
+      "https://res.cloudinary.com/dzrvibnxs/image/upload/v1798229956/Screenshot_From_2026-12-26_01-49-09_pmlqoo.png",
+    ],
+  },
+  {
+    name: "Ansh",
+    subtitle: "One frame, one memory",
+    message: "Even a single picture can hold a whole lot of memories. This one gets its own little place here.",
+    photos: [
+      "https://res.cloudinary.com/dzrvibnxs/image/upload/v1798230653/c40d4400-863f-4617-bee2-6e2605c4cad1_c0t59n.jpg",
+    ],
+  },
+  {
+    name: "Vinay Singh",
+    subtitle: "Captured along the way",
+    message: "A couple of frames, a lot of memories. Some things are better saved than explained.",
+    photos: [
+      "https://res.cloudinary.com/dzrvibnxs/image/upload/v1798230034/Screenshot_From_2026-12-26_01-50-24_amgb0u.png",
+      "https://res.cloudinary.com/dzrvibnxs/image/upload/v1798230130/9f7b2f72-29f9-41cd-b9c6-68f523ee0222_yifprf.jpg",
+    ],
+  },
+  {
+    name: "Sawan Gund",
+    subtitle: "A moment to remember",
+    message: "One photograph, one little chapter in the album. Because every person deserves a place in the story.",
+    photos: [
+      "https://res.cloudinary.com/dzrvibnxs/image/upload/v1798230257/Screenshot_From_2026-12-26_01-53-11_e2e4e4.png",
+    ],
+  },
+  {
+    name: "Arun",
+    subtitle: "The album keeps growing",
+    message: "The best part of memories is that they stay with us long after the moment has passed.",
+    photos: [
+      "https://res.cloudinary.com/dzrvibnxs/image/upload/v1798230373/2e32bd01-f8b5-4297-bef0-d95d63462025_h8ox27.jpg",
+      "https://res.cloudinary.com/dzrvibnxs/image/upload/v1798230376/cd7bd732-8d6e-4028-a293-1f42a867a3f9_y9xwvk.jpg",
+      "https://res.cloudinary.com/dzrvibnxs/image/upload/v1798230379/bc04f30b-3131-4a0c-a7a4-2ef306c8358a_ufa7ks.jpg",
+      "https://res.cloudinary.com/dzrvibnxs/image/upload/v1798230382/Screenshot_From_2026-12-26_01-56-17_sm8bim.png",
+    ],
+  },
+  {
+    name: "Shruti",
+    subtitle: "A page of its own",
+    message: "A little collection of moments that deserve to be remembered, appreciated and revisited.",
+    photos: [
+      "https://res.cloudinary.com/dzrvibnxs/image/upload/v1798230723/Screenshot_From_2026-12-26_02-01-49_fdeobb.png",
+      "https://res.cloudinary.com/dzrvibnxs/image/upload/v1798230739/Screenshot_From_2026-12-26_02-02-13_ur30x5.png",
+      "https://res.cloudinary.com/dzrvibnxs/image/upload/v1798230762/Screenshot_From_2026-12-26_02-02-33_dgupjs.png",
+    ],
+  },
+  {
+    name: "Dhriti",
+    subtitle: "Little moments, lasting memories",
+    message: "Some pictures make you pause for a second and smile. That's what this little collection is for.",
+    photos: [
+      "https://res.cloudinary.com/dzrvibnxs/image/upload/v1798230791/Screenshot_From_2026-12-26_02-02-59_oypy6n.png",
+      "https://res.cloudinary.com/dzrvibnxs/image/upload/v1798230830/95606efa-36a0-4f2a-af19-e0f87c4f4e50_dldpme.jpg",
+      "https://res.cloudinary.com/dzrvibnxs/image/upload/v1798230844/Screenshot_From_2026-12-26_02-03-55_iqgn9p.png",
+      "https://res.cloudinary.com/dzrvibnxs/image/upload/v1798230909/701da81c-f553-4b52-b875-6f94bd72eaa7_oan6j3.jpg",
+    ],
   },
 ];
 
-export default function Memories({
-  memories = defaultMemories,
-  onContinue,
-}: MemoriesProps) {
-  const [activeIndex, setActiveIndex] = useState(0);
+const captions = [
+  "A little moment, a lovely memory.",
+  "Some frames just feel special.",
+  "A face worth remembering.",
+  "A little piece of happiness.",
+  "No occasion needed. Just a good moment.",
+  "Main character energy, always.",
+  "One for the memory box.",
+  "A moment frozen in its own little world.",
+  "Some things deserve a place on the wall.",
+  "Just being you. That's the memory.",
+  "A snapshot with its own little story.",
+  "The kind of moment you smile at later.",
+];
 
-  const currentMemory = memories[activeIndex];
+const positions = [
+  { left: "2%", top: "8%", rotate: -7 },
+  { left: "82%", top: "8%", rotate: 6 },
+  { left: "9%", top: "57%", rotate: 5 },
+  { left: "75%", top: "57%", rotate: -5 },
+  { left: "39%", top: "2%", rotate: -3 },
+  { left: "59%", top: "5%", rotate: 4 },
+  { left: "23%", top: "62%", rotate: 4 },
+  { left: "66%", top: "62%", rotate: -4 },
+  { left: "1%", top: "34%", rotate: -3 },
+  { left: "86%", top: "34%", rotate: 4 },
+];
 
-  const nextMemory = () => {
-    setActiveIndex((prev) => (prev + 1) % memories.length);
-  };
+const normalize = (value: string) =>
+  value.toLowerCase().trim().replace(/[^a-z0-9]/g, "");
 
-  const previousMemory = () => {
-    setActiveIndex((prev) =>
-      (prev - 1 + memories.length) % memories.length
+export default function Memories({ name, onContinue }: MemoriesProps) {
+  const requestedName =
+    name || new URLSearchParams(window.location.search).get("name") || "";
+
+  const person = useMemo(
+    () => {
+      const target = normalize(requestedName);
+      return people.find(
+        (item) =>
+          normalize(item.name) === target ||
+          normalize(item.name.split(" ")[0]) === target
+      );
+    },
+    [requestedName]
+  );
+
+  const [activePhoto, setActivePhoto] = useState<number | null>(null);
+
+  useEffect(() => {
+    setActivePhoto(null);
+  }, [requestedName]);
+
+  useEffect(() => {
+    if (activePhoto === null) return;
+
+    const handleKey = (event: KeyboardEvent) => {
+      if (event.key === "Escape") setActivePhoto(null);
+
+      if (!person || person.photos.length <= 1) return;
+
+      if (event.key === "ArrowRight") {
+        setActivePhoto((current) =>
+          current === null ? 0 : (current + 1) % person.photos.length
+        );
+      }
+
+      if (event.key === "ArrowLeft") {
+        setActivePhoto((current) =>
+          current === null
+            ? 0
+            : (current - 1 + person.photos.length) % person.photos.length
+        );
+      }
+    };
+
+    window.addEventListener("keydown", handleKey);
+    document.body.style.overflow = "hidden";
+
+    return () => {
+      window.removeEventListener("keydown", handleKey);
+      document.body.style.overflow = "";
+    };
+  }, [activePhoto, person]);
+
+  if (!person) {
+    return (
+      <main className="memory-page memory-error">
+        <Sparkles size={28} />
+        <h1>This memory album is hiding...</h1>
+        <p>We couldn't find a collection for this birthday link.</p>
+      </main>
     );
-  };
+  }
 
-  if (!memories.length) return null;
+  const otherPhotos = person.photos.slice(1);
+  const closePhoto = () => setActivePhoto(null);
 
   return (
-    <section className="memories">
+    <main className="memory-page">
+      <div className="memory-glow memory-glow-one" />
+      <div className="memory-glow memory-glow-two" />
 
-      <div className="memories-glow" />
-
-      {/* Header */}
-      <motion.div
-        className="memories-header"
-        initial={{ opacity: 0, y: 30 }}
-        whileInView={{ opacity: 1, y: 0 }}
-        viewport={{ once: true }}
-        transition={{ duration: 1 }}
-      >
-        <div className="memories-eyebrow">
+      <header className="memory-heading">
+        <div className="memory-eyebrow">
           <Sparkles size={14} />
-          A COLLECTION OF LITTLE MOMENTS
+          A LITTLE SOMETHING JUST FOR YOU
         </div>
 
         <h1>
-          Remember <span>When?</span>
+          A box full of <em>little memories.</em>
         </h1>
 
-        <p>
-          Some moments pass, but the memories stay forever.
-          Here's a little journey through them.
-        </p>
-      </motion.div>
+        <p>Little snapshots, saved in one special place.</p>
+      </header>
 
-      {/* Memory Display */}
-      <div className="memory-stage">
+      <section className="memory-stage">
+        <span className="stage-sparkle sparkle-one">✦</span>
+        <span className="stage-sparkle sparkle-two">✧</span>
+        <span className="stage-sparkle sparkle-three">✧</span>
 
-        <AnimatePresence mode="wait">
-          <motion.div
-            key={activeIndex}
-            className="memory-card"
-            initial={{ opacity: 0, scale: 0.9, rotate: -4, y: 30 }}
-            animate={{ opacity: 1, scale: 1, rotate: 0, y: 0 }}
-            exit={{ opacity: 0, scale: 0.92, rotate: 4, y: -20 }}
-            transition={{ duration: 0.6 }}
-          >
-            <div className="memory-photo">
-              <img
-                src={currentMemory.image}
-                alt={`Memory ${activeIndex + 1}`}
-              />
-              <div className="memory-photo-overlay" />
-              <span className="memory-photo-icon">
-                <Camera size={17} />
-              </span>
-            </div>
+        <div className="scattered-photos">
+          {otherPhotos.map((photo, index) => {
+            const position = positions[index % positions.length];
 
-            <div className="memory-caption">
-              <span className="memory-date">
-                {currentMemory.date}
-              </span>
+            return (
+              <motion.button
+                key={photo}
+                className="scattered-photo"
+                style={{
+                  left: position.left,
+                  top: position.top,
+                  ["--photo-rotation" as string]: `${position.rotate}deg`,
+                }}
+                initial={{ opacity: 0, y: 24, scale: 0.85 }}
+                animate={{ opacity: 1, y: 0, scale: 1 }}
+                transition={{
+                  delay: 0.15 + index * 0.08,
+                  duration: 0.65,
+                  type: "spring",
+                }}
+                whileHover={{
+                  scale: 1.08,
+                  rotate: 0,
+                  zIndex: 20,
+                  y: -5,
+                }}
+                onClick={() => setActivePhoto(index + 1)}
+                aria-label={`Open memory ${index + 2}`}
+              >
+                <div className="scattered-image">
+                  <img
+                    src={photo}
+                    alt={`${person.name} memory ${index + 2}`}
+                    loading="eager"
+                  />
+                </div>
 
-              <h2>{currentMemory.caption}</h2>
+                <div className="scattered-caption">
+                  {captions[(index + 1) % captions.length]}
+                </div>
 
-              <span className="memory-number">
-                MEMORY {String(activeIndex + 1).padStart(2, "0")}
-              </span>
-            </div>
-          </motion.div>
-        </AnimatePresence>
-
-        {/* Decorative polaroids */}
-        <motion.div
-          className="memory-polaroid memory-polaroid-left"
-          animate={{ y: [0, -12, 0], rotate: [-9, -7, -9] }}
-          transition={{ duration: 5, repeat: Infinity }}
-        >
-          <img src={memories[(activeIndex + 1) % memories.length].image} alt="Another memory" />
-        </motion.div>
-
-        <motion.div
-          className="memory-polaroid memory-polaroid-right"
-          animate={{ y: [0, 10, 0], rotate: [8, 10, 8] }}
-          transition={{ duration: 6, repeat: Infinity }}
-        >
-          <img src={memories[(activeIndex + 2) % memories.length].image} alt="Another memory" />
-        </motion.div>
-
-      </div>
-
-      {/* Navigation */}
-      <div className="memory-controls">
-
-        <button onClick={previousMemory} aria-label="Previous memory">
-          <ArrowLeft size={18} />
-        </button>
-
-        <div className="memory-progress">
-          {memories.map((_, index) => (
-            <button
-              key={index}
-              className={index === activeIndex ? "active" : ""}
-              onClick={() => setActiveIndex(index)}
-              aria-label={`Show memory ${index + 1}`}
-            />
-          ))}
+                <span className="photo-heart">♡</span>
+              </motion.button>
+            );
+          })}
         </div>
 
-        <button onClick={nextMemory} aria-label="Next memory">
-          <ArrowRight size={18} />
-        </button>
+        <motion.div
+          className="envelope-wrap"
+          initial={{ opacity: 0, y: 20, scale: 0.9 }}
+          animate={{ opacity: 1, y: 0, scale: 1 }}
+          transition={{ duration: 0.8, delay: 0.15 }}
+        >
+          <button
+            className={`envelope ${activePhoto === 0 ? "envelope-open" : ""}`}
+            onClick={() => setActivePhoto(activePhoto === 0 ? null : 0)}
+            aria-label="Open the special photo inside the envelope"
+          >
+            <div className="envelope-back">
+              <div className="envelope-inner-photo">
+                <img
+                  src={person.photos[0]}
+                  alt={`${person.name}'s special photo`}
+                />
+              </div>
+            </div>
 
-      </div>
+            <div className="envelope-front">
+              <span>WITH LOVE</span>
+              <Heart size={17} />
+            </div>
 
-      <div className="memory-counter">
-        {String(activeIndex + 1).padStart(2, "0")}
-        <span> / </span>
-        {String(memories.length).padStart(2, "0")}
-      </div>
+            <div className="envelope-flap" />
 
-      <button className="memories-next" onClick={onContinue}>
-        There's More to This Story
-        <ArrowRight size={16} />
-      </button>
+            <div className="envelope-seal">
+              <Heart size={17} fill="currentColor" />
+            </div>
+          </button>
 
-      <div className="memories-footer">
-        EVERY PICTURE HAS A STORY
-      </div>
+          <div className="envelope-hint">
+            <span>ONE SPECIAL MEMORY INSIDE</span>
+            <span className="hint-arrow">↑</span>
+            <strong>Click to open</strong>
+          </div>
+        </motion.div>
+      </section>
+
+      <section className="memory-bottom">
+        <div className="memory-person">
+          <span className="bottom-eyebrow">THIS LITTLE COLLECTION BELONGS TO</span>
+          <h2>{person.name}</h2>
+          <p>{person.subtitle}</p>
+          <div className="memory-count">
+            {person.photos.length}{" "}
+            {person.photos.length === 1 ? "memory" : "memories"}
+            <Heart size={13} />
+          </div>
+        </div>
+
+        <div className="memory-message">
+          <div className="message-heading">
+            <Sparkles size={18} />
+            <h3>A little reminder...</h3>
+          </div>
+          <p>{person.message}</p>
+          <span>MADE OF LITTLE MOMENTS, KEPT FOREVER.</span>
+        </div>
+
+        <div className="memory-ending">
+          <p>
+            Some moments pass.
+            <br />
+            <em>The memories don't.</em>
+          </p>
+
+          {onContinue && (
+            <button onClick={onContinue}>
+              Continue the story <ArrowRight size={16} />
+            </button>
+          )}
+        </div>
+      </section>
+
+      <footer className="memory-footer">
+        MADE OF MOMENTS <Heart size={12} /> KEPT WITH LOVE
+      </footer>
+
+      <AnimatePresence>
+        {activePhoto !== null && (
+          <motion.div
+            className="photo-reveal-overlay"
+            initial={{ opacity: 0 }}
+            animate={{ opacity: 1 }}
+            exit={{ opacity: 0 }}
+            onClick={closePhoto}
+          >
+            <button
+              className="reveal-close"
+              onClick={closePhoto}
+              aria-label="Close photo"
+            >
+              <X size={22} />
+            </button>
+
+            <motion.div
+              className="revealed-memory"
+              initial={{ opacity: 0, scale: 0.55, y: 30 }}
+              animate={{ opacity: 1, scale: 1, y: 0 }}
+              exit={{ opacity: 0, scale: 0.55, y: 30 }}
+              transition={{ type: "spring", stiffness: 130, damping: 17 }}
+              onClick={(event) => event.stopPropagation()}
+            >
+              <div className="revealed-photo">
+                <img
+                  src={person.photos[activePhoto]}
+                  alt={`${person.name} memory`}
+                />
+              </div>
+
+              <div className="revealed-message">
+                <Sparkles size={20} />
+                <span className="revealed-eyebrow">A LITTLE MEMORY FOR YOU</span>
+                <h2>{person.name}</h2>
+                <p>
+                  {activePhoto === 0
+                    ? person.message
+                    : captions[(activePhoto - 1) % captions.length]}
+                </p>
+                <span className="revealed-signature">KEPT WITH LOVE ♡</span>
+              </div>
+
+              <button className="return-to-envelope" onClick={closePhoto}>
+                <ArrowLeft size={15} />
+                Put it back
+              </button>
+            </motion.div>
+          </motion.div>
+        )}
+      </AnimatePresence>
 
       <style>{`
-        .memories {
+        .memory-page {
+          width: 100%;
+          height: 100svh;
+          min-height: 650px;
           position: relative;
-          min-height: 100svh;
-          padding: 80px 20px 65px;
-          background: #080812;
-          color: #fff;
-          display: flex;
-          align-items: center;
-          flex-direction: column;
-          justify-content: center;
-          overflow: hidden;
           isolation: isolate;
-          font-family: Georgia, serif;
+          overflow: hidden;
+          display: flex;
+          flex-direction: column;
+          padding: 22px clamp(24px, 4vw, 76px) 12px;
+          color: #fff0e9;
+          background:
+            radial-gradient(ellipse at 50% 35%, rgba(104,57,79,.72), transparent 52%),
+            radial-gradient(ellipse at 12% 85%, rgba(76,48,83,.32), transparent 38%),
+            linear-gradient(145deg, #100d19, #211426 55%, #100d19);
+          font-family: Georgia, "Times New Roman", serif;
         }
 
-        .memories-glow {
+        .memory-glow {
           position: absolute;
-          width: 600px;
-          height: 600px;
-          border-radius: 50%;
-          background: radial-gradient(
-            circle,
-            rgba(113, 72, 165, 0.15),
-            transparent 70%
-          );
           z-index: -1;
+          width: 400px;
+          height: 400px;
+          border-radius: 50%;
+          filter: blur(110px);
+          opacity: .15;
+          pointer-events: none;
         }
 
-        .memories-header {
+        .memory-glow-one {
+          top: 5%;
+          left: -220px;
+          background: #ed9cbb;
+        }
+
+        .memory-glow-two {
+          right: -220px;
+          bottom: 5%;
+          background: #a38ad5;
+        }
+
+        .memory-heading {
+          flex: 0 0 auto;
+          position: relative;
+          z-index: 5;
           text-align: center;
-          max-width: 600px;
-          margin-bottom: 30px;
+          margin: 0 auto;
+          width: 100%;
         }
 
-        .memories-eyebrow {
+        .memory-eyebrow {
           display: flex;
           justify-content: center;
           align-items: center;
-          gap: 10px;
-          color: #d9b66f;
+          gap: 9px;
+          color: #dfb5c8;
           font: 9px Arial, sans-serif;
           letter-spacing: 3px;
         }
 
-        .memories-header h1 {
-          font-size: clamp(42px, 6vw, 70px);
+        .memory-heading h1 {
+          margin: 10px 0 7px;
+          font-size: clamp(38px, 4vw, 62px);
+          line-height: 1.05;
           font-weight: 400;
-          margin: 20px 0;
           letter-spacing: -2px;
         }
 
-        .memories-header h1 span {
-          font-style: italic;
-          color: #d9b66f;
+        .memory-heading h1 em {
+          color: #e9b3c8;
+          font-weight: 400;
         }
 
-        .memories-header p {
-          color: #aaa2bd;
-          font: 13px/1.8 Arial, sans-serif;
-          max-width: 450px;
-          margin: auto;
+        .memory-heading > p {
+          margin: 0;
+          color: #c4b0c5;
+          font: 11px Arial, sans-serif;
         }
 
         .memory-stage {
           position: relative;
+          flex: 1 1 auto;
+          min-height: 390px;
           width: 100%;
-          max-width: 530px;
-          height: 390px;
-          display: flex;
-          align-items: center;
-          justify-content: center;
+          max-width: 1700px;
+          margin: 0 auto;
+          isolation: isolate;
         }
 
-        .memory-card {
-          position: relative;
-          z-index: 3;
-          width: 310px;
-          background: #f4eee5;
-          padding: 12px 12px 20px;
-          color: #29202a;
-          box-shadow: 0 25px 80px rgba(0,0,0,0.5);
+        .stage-sparkle {
+          position: absolute;
+          color: #d6a9c0;
+          opacity: .72;
+          font-size: 22px;
+          pointer-events: none;
         }
 
-        .memory-photo {
-          position: relative;
-          height: 235px;
+        .sparkle-one { left: 31%; top: 38%; }
+        .sparkle-two { right: 30%; top: 24%; }
+        .sparkle-three { left: 49%; bottom: 5%; }
+
+        .scattered-photos {
+          position: absolute;
+          inset: 0;
+          z-index: 2;
+        }
+
+        .scattered-photo {
+          position: absolute;
+          width: clamp(150px, 12vw, 205px);
+          padding: 9px 9px 13px;
+          border: 0;
+          background: #fff8f0;
+          color: #443341;
+          box-shadow: 0 18px 38px rgba(0,0,0,.34);
+          cursor: zoom-in;
+          transform: rotate(var(--photo-rotation));
+          transition: box-shadow .25s ease;
+        }
+
+        .scattered-photo:hover {
+          box-shadow: 0 25px 48px rgba(0,0,0,.5);
+        }
+
+        .scattered-image {
+          height: clamp(145px, 19vh, 205px);
           overflow: hidden;
-          background: #211a2e;
+          background: #211a27;
         }
 
-        .memory-photo img {
+        .scattered-image img {
+          display: block;
           width: 100%;
           height: 100%;
+          object-fit: contain;
+          background: #211a27;
+        }
+
+        .scattered-caption {
+          padding: 8px 3px 0;
+          text-align: left;
+          color: #655263;
+          font: italic 10px/1.3 Georgia, serif;
+        }
+
+        .photo-heart {
+          position: absolute;
+          right: 10px;
+          bottom: 7px;
+          color: #bd849e;
+          font-size: 13px;
+        }
+
+        .envelope-wrap {
+          position: absolute;
+          z-index: 8;
+          left: 50%;
+          top: 49%;
+          width: 220px;
+          transform: translate(-50%, -50%);
+          display: flex;
+          flex-direction: column;
+          align-items: center;
+        }
+
+        .envelope {
+          position: relative;
+          width: 190px;
+          height: 132px;
+          padding: 0;
+          border: 0;
+          background: transparent;
+          cursor: pointer;
+          filter: drop-shadow(0 18px 24px rgba(0,0,0,.35));
+          perspective: 800px;
+        }
+
+        .envelope-back {
+          position: absolute;
+          inset: 0;
+          overflow: hidden;
+          background: #d5a3b7;
+          border-radius: 3px;
+        }
+
+        .envelope-inner-photo {
+          position: absolute;
+          top: 9px;
+          left: 14px;
+          right: 14px;
+          bottom: 8px;
+          padding: 5px;
+          background: #fff8f0;
+          transition: transform .8s cubic-bezier(.2,.7,.2,1);
+        }
+
+        .envelope-inner-photo img {
+          width: 100%;
+          height: 100%;
+          display: block;
           object-fit: cover;
         }
 
-        .memory-photo-overlay {
+        .envelope-front {
           position: absolute;
           inset: 0;
-          background: linear-gradient(
-            transparent 60%,
-            rgba(0,0,0,0.2)
-          );
+          z-index: 2;
+          display: flex;
+          justify-content: center;
+          align-items: end;
+          gap: 8px;
+          padding-bottom: 13px;
+          color: #fff4ef;
+          background: #c58ca4;
+          clip-path: polygon(0 0, 50% 61%, 100% 0, 100% 100%, 0 100%);
+          font: 9px Arial, sans-serif;
+          letter-spacing: 2px;
         }
 
-        .memory-photo-icon {
+        .envelope-flap {
           position: absolute;
-          bottom: 10px;
-          right: 10px;
-          color: white;
+          inset: 0;
+          z-index: 4;
+          background: #e8b9cb;
+          clip-path: polygon(0 0, 100% 0, 50% 67%);
+          transform-origin: top center;
+          transition: transform .75s cubic-bezier(.2,.7,.2,1);
         }
 
-        .memory-caption {
-          padding: 14px 5px 0;
+        .envelope-seal {
+          position: absolute;
+          z-index: 5;
+          top: 48%;
+          left: 50%;
+          width: 34px;
+          height: 34px;
+          display: grid;
+          place-items: center;
+          border-radius: 50%;
+          color: #fff5f2;
+          background: #a86c88;
+          transform: translate(-50%, -5%);
+          transition: opacity .3s;
+        }
+
+        .envelope-open .envelope-flap {
+          transform: rotateX(180deg);
+        }
+
+        .envelope-open .envelope-inner-photo {
+          transform: translateY(-125px) scale(1.55);
+        }
+
+        .envelope-open .envelope-seal {
+          opacity: 0;
+        }
+
+        .envelope-hint {
+          position: absolute;
+          top: 146px;
+          display: flex;
+          flex-direction: column;
+          align-items: center;
+          gap: 5px;
+          white-space: nowrap;
+          color: #e0b4c6;
+          font: 9px Arial, sans-serif;
+          letter-spacing: 1.5px;
+          pointer-events: none;
+        }
+
+        .envelope-hint strong {
+          font-size: 11px;
+          font-weight: 400;
+          letter-spacing: 1px;
+        }
+
+        .hint-arrow {
+          font-size: 16px;
+          animation: hint-bounce 1.2s infinite;
+        }
+
+        @keyframes hint-bounce {
+          0%, 100% { transform: translateY(0); }
+          50% { transform: translateY(-5px); }
+        }
+
+        .memory-bottom {
+          flex: 0 0 auto;
+          width: min(100%, 1450px);
+          margin: 0 auto;
+          display: grid;
+          grid-template-columns: .9fr 1.4fr .9fr;
+          align-items: center;
+          gap: clamp(20px, 3vw, 55px);
+          padding: 18px 0 12px;
+          border-top: 1px solid rgba(255,255,255,.17);
+        }
+
+        .memory-person { text-align: left; }
+
+        .bottom-eyebrow {
+          color: #bb96b4;
+          font: 8px Arial, sans-serif;
+          letter-spacing: 2px;
+        }
+
+        .memory-person h2 {
+          margin: 8px 0 4px;
+          color: #fff0e9;
+          font-size: clamp(25px, 2vw, 34px);
+          font-weight: 400;
+        }
+
+        .memory-person p {
+          margin: 0;
+          color: #b5a2b7;
+          font: 11px Arial, sans-serif;
+        }
+
+        .memory-count {
+          display: flex;
+          align-items: center;
+          gap: 8px;
+          margin-top: 9px;
+          color: #e3b3c6;
+          font: 10px Arial, sans-serif;
+        }
+
+        .memory-message {
+          text-align: center;
+          padding: 2px 28px;
+          border-left: 1px solid rgba(255,255,255,.12);
+          border-right: 1px solid rgba(255,255,255,.12);
+        }
+
+        .message-heading {
+          display: flex;
+          justify-content: center;
+          align-items: center;
+          gap: 10px;
+          color: #e6b6ca;
+        }
+
+        .memory-message h3 {
+          margin: 0;
+          font-size: 21px;
+          font-weight: 400;
+        }
+
+        .memory-message p {
+          margin: 9px 0;
+          color: #cbb9cb;
+          font: italic 13px/1.6 Georgia, serif;
+        }
+
+        .memory-message span {
+          color: #9e859e;
+          font: 8px Arial, sans-serif;
+          letter-spacing: 1.8px;
+        }
+
+        .memory-ending { text-align: right; }
+
+        .memory-ending p {
+          margin: 0 0 13px;
+          color: #d4bfd1;
+          font: italic 17px/1.5 Georgia, serif;
+        }
+
+        .memory-ending em { color: #e8b3c7; }
+
+        .memory-ending button {
+          display: inline-flex;
+          align-items: center;
+          gap: 10px;
+          padding: 12px 18px;
+          border: 1px solid rgba(216,178,200,.4);
+          border-radius: 40px;
+          color: white;
+          background: linear-gradient(120deg, #b77e98, #8970a2);
+          font: 10px Arial, sans-serif;
+          letter-spacing: .5px;
+          cursor: pointer;
+        }
+
+        .memory-footer {
+          flex: 0 0 auto;
+          display: flex;
+          justify-content: center;
+          align-items: center;
+          gap: 9px;
+          padding-top: 2px;
+          color: #927d96;
+          font: 8px Arial, sans-serif;
+          letter-spacing: 1.8px;
+        }
+
+        .photo-reveal-overlay {
+          position: fixed;
+          inset: 0;
+          z-index: 1000;
+          display: flex;
+          justify-content: center;
+          align-items: center;
+          padding: 24px;
+          background: rgba(13,9,20,.93);
+          backdrop-filter: blur(15px);
+        }
+
+        .revealed-memory {
+          position: relative;
+          width: min(900px, 92vw);
+          max-height: 88vh;
+          display: grid;
+          grid-template-columns: 1.1fr .9fr;
+          align-items: center;
+          gap: 28px;
+          padding: 25px;
+          color: #513b4b;
+          background: linear-gradient(145deg, #fff8f0, #f2e4e9);
+          box-shadow: 0 25px 100px #0009;
+        }
+
+        .revealed-photo {
+          min-height: 260px;
+          max-height: 62vh;
+          display: grid;
+          place-items: center;
+          overflow: hidden;
+          background: #241a28;
+        }
+
+        .revealed-photo img {
+          display: block;
+          width: 100%;
+          height: 100%;
+          max-height: 62vh;
+          object-fit: contain;
+        }
+
+        .revealed-message {
+          padding: 18px 12px;
           text-align: center;
         }
 
-        .memory-date {
-          font: italic 11px Georgia, serif;
-          color: #92774c;
-        }
+        .revealed-message > svg { color: #b57e98; }
 
-        .memory-caption h2 {
-          font-size: 17px;
-          font-weight: 400;
-          line-height: 1.5;
-          margin: 8px 0;
-        }
-
-        .memory-number {
+        .revealed-eyebrow {
+          display: block;
+          margin-top: 13px;
+          color: #a47b91;
           font: 8px Arial, sans-serif;
-          letter-spacing: 3px;
-          color: #9d8e81;
+          letter-spacing: 2px;
         }
 
-        .memory-polaroid {
-          position: absolute;
-          width: 175px;
-          height: 200px;
-          padding: 9px 9px 25px;
-          background: #e9e1d8;
-          box-shadow: 0 15px 50px rgba(0,0,0,0.4);
-          z-index: 1;
-          opacity: 0.65;
+        .revealed-message h2 {
+          margin: 18px 0 12px;
+          font-size: 36px;
+          font-weight: 400;
         }
 
-        .memory-polaroid img {
-          width: 100%;
-          height: 100%;
-          object-fit: cover;
+        .revealed-message p {
+          color: #755d70;
+          font: italic 16px/1.8 Georgia, serif;
         }
 
-        .memory-polaroid-left {
-          left: 0;
-          top: 75px;
+        .revealed-signature {
+          display: block;
+          margin-top: 24px;
+          color: #ad7c96;
+          font: 8px Arial, sans-serif;
+          letter-spacing: 2px;
         }
 
-        .memory-polaroid-right {
-          right: 0;
-          bottom: 55px;
-        }
-
-        .memory-controls {
+        .return-to-envelope {
+          grid-column: 1 / -1;
+          justify-self: center;
           display: flex;
           align-items: center;
-          justify-content: center;
-          gap: 25px;
-          margin-top: 5px;
+          gap: 9px;
+          padding: 11px 18px;
+          border: 1px solid #cba4b7;
+          border-radius: 30px;
+          color: #805a72;
+          background: transparent;
+          font: 11px Arial, sans-serif;
+          cursor: pointer;
         }
 
-        .memory-controls > button {
+        .reveal-close {
+          position: absolute;
+          top: 20px;
+          right: 20px;
+          z-index: 3;
           width: 42px;
           height: 42px;
           display: grid;
           place-items: center;
-          background: transparent;
-          border: 1px solid rgba(217,182,111,0.4);
-          color: #d9b66f;
+          border: 1px solid #ffffff50;
           border-radius: 50%;
+          color: white;
+          background: #ffffff18;
           cursor: pointer;
-          transition: 0.3s;
         }
 
-        .memory-controls > button:hover {
-          background: #d9b66f;
-          color: #080812;
-        }
-
-        .memory-progress {
+        .memory-error {
+          min-height: 100vh;
           display: flex;
+          flex-direction: column;
+          justify-content: center;
           align-items: center;
-          gap: 8px;
+          text-align: center;
         }
 
-        .memory-progress button {
-          width: 7px;
-          height: 7px;
-          border-radius: 50%;
-          border: 0;
-          background: #554c65;
-          cursor: pointer;
-          transition: 0.3s;
-        }
-
-        .memory-progress button.active {
-          width: 25px;
-          border-radius: 10px;
-          background: #d9b66f;
-        }
-
-        .memory-counter {
-          margin-top: 15px;
-          color: #d9b66f;
-          font: 10px Arial, sans-serif;
-          letter-spacing: 3px;
-        }
-
-        .memory-counter span {
-          color: #716981;
-        }
-
-        .memories-next {
-          margin-top: 25px;
-          padding: 15px 22px;
-          display: flex;
-          align-items: center;
-          gap: 15px;
-          border: 1px solid rgba(185,155,233,0.4);
-          background: transparent;
-          color: #c9b5f0;
-          font: 10px Arial, sans-serif;
-          letter-spacing: 1px;
-          cursor: pointer;
-          transition: 0.3s;
-        }
-
-        .memories-next:hover {
-          background: #d9b66f;
-          color: #080812;
-          border-color: #d9b66f;
-        }
-
-        .memories-footer {
-          position: absolute;
-          bottom: 20px;
-          color: #716981;
-          font: 8px Arial, sans-serif;
-          letter-spacing: 3px;
-        }
-
-        @media(max-width: 600px) {
-          .memories {
-            padding: 65px 12px 60px;
+        /* Shorter desktop screens */
+        @media (max-height: 780px) and (min-width: 901px) {
+          .memory-page {
+            padding-top: 14px;
+            padding-bottom: 8px;
           }
 
-          .memories-eyebrow {
-            font-size: 7px;
-            letter-spacing: 2px;
+          .memory-heading h1 {
+            font-size: 46px;
+            margin: 7px 0 5px;
           }
 
-          .memories-header h1 {
-            font-size: 43px;
+          .memory-stage { min-height: 300px; }
+
+          .scattered-photo {
+            width: clamp(135px, 11vw, 180px);
           }
 
-          .memories-header p {
-            font-size: 11px;
+          .scattered-image {
+            height: clamp(120px, 16vh, 165px);
+          }
+
+          .envelope {
+            width: 170px;
+            height: 118px;
+          }
+
+          .envelope-hint { top: 130px; }
+
+          .memory-bottom { padding: 12px 0 8px; }
+        }
+
+        /* Tablet */
+        @media (max-width: 900px) {
+          .memory-page {
+            height: auto;
+            min-height: 100svh;
+            overflow-x: hidden;
+            overflow-y: auto;
+            padding: 25px 20px;
+          }
+
+          .memory-heading h1 {
+            font-size: clamp(34px, 6vw, 48px);
           }
 
           .memory-stage {
-            height: 340px;
+            flex: none;
+            height: 540px;
+            min-height: 540px;
           }
 
-          .memory-card {
-            width: 245px;
+          .scattered-photo {
+            width: clamp(115px, 18vw, 160px);
           }
 
-          .memory-photo {
-            height: 190px;
+          .scattered-image {
+            height: clamp(110px, 17vw, 150px);
           }
 
-          .memory-caption h2 {
-            font-size: 14px;
+          .memory-bottom {
+            grid-template-columns: 1fr 1.4fr;
+            gap: 18px;
           }
 
-          .memory-polaroid {
-            width: 115px;
-            height: 140px;
-            padding: 6px 6px 18px;
-            opacity: 0.45;
+          .memory-message {
+            grid-column: 1 / -1;
+            grid-row: 2;
+            border: 0;
+            border-top: 1px solid #ffffff18;
+            padding: 17px 8px 0;
           }
 
-          .memory-polaroid-left {
-            left: 0;
-            top: 90px;
-          }
-
-          .memory-polaroid-right {
-            right: 0;
-            bottom: 55px;
-          }
-
-          .memory-controls {
-            gap: 15px;
-          }
-
-          .memories-footer {
-            font-size: 7px;
-          }
+          .memory-ending { text-align: right; }
+          .memory-footer { padding-top: 14px; }
         }
 
-        @media(prefers-reduced-motion: reduce) {
-          .memories *,
-          .memories *::before,
-          .memories *::after {
+        /* Mobile */
+        @media (max-width: 560px) {
+          .memory-page { padding: 24px 12px; }
+
+          .memory-heading h1 {
+            font-size: 35px;
+            letter-spacing: -1px;
+          }
+
+          .memory-stage {
+            height: 560px;
+            min-height: 560px;
+          }
+
+          .scattered-photo {
+            width: 105px;
+            padding: 5px 5px 8px;
+          }
+
+          .scattered-image { height: 105px; }
+          .scattered-caption { font-size: 8px; }
+          .envelope-wrap { top: 48%; }
+
+          .memory-bottom {
+            grid-template-columns: 1fr;
+            gap: 22px;
+            text-align: center;
+          }
+
+          .memory-person { text-align: center; }
+
+          .memory-count { justify-content: center; }
+
+          .memory-message {
+            grid-column: 1;
+            grid-row: auto;
+          }
+
+          .memory-ending { text-align: center; }
+
+          .revealed-memory {
+            grid-template-columns: 1fr;
+            gap: 12px;
+            padding: 15px;
+            width: min(440px, 94vw);
+            overflow-y: auto;
+          }
+
+          .revealed-photo {
+            min-height: 180px;
+            max-height: 40vh;
+          }
+
+          .revealed-photo img { max-height: 40vh; }
+
+          .revealed-message { padding: 5px; }
+
+          .revealed-message h2 {
+            font-size: 26px;
+            margin: 8px 0;
+          }
+
+          .revealed-message p { font-size: 13px; }
+          .revealed-signature { margin-top: 10px; }
+          .return-to-envelope { grid-column: 1; }
+        }
+
+        @media (prefers-reduced-motion: reduce) {
+          .memory-page *,
+          .memory-page *::before,
+          .memory-page *::after {
             animation: none !important;
             transition: none !important;
           }
         }
       `}</style>
-
-    </section>
+    </main>
   );
 }

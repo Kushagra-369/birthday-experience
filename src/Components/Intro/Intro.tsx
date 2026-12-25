@@ -152,53 +152,101 @@ function Heart({ heartExpanding }: { heartExpanding: boolean }) {
   );
 }
 
-function BackStartButton({ onStart }: { onStart: () => void }) {
-  return (
-    <group position={[0, -0.55, -0.69]} rotation={[0, Math.PI, 0]}>
-      <RoundedBox
-        args={[0.68, 0.31, 0.12]}
-        radius={0.09}
-        smoothness={5}
-        onClick={(e) => {
-          e.stopPropagation();
-          onStart();
-        }}
-      >
-        <meshStandardMaterial
-          color="#E6294F"
-          emissive="#A80028"
-          emissiveIntensity={0.55}
-        />
-      </RoundedBox>
 
-      <Text
-        position={[0, 0, 0.07]}
-        fontSize={0.16}
-        color="white"
-        anchorX="center"
-        anchorY="middle"
-        onClick={(e) => {
-          e.stopPropagation();
-          onStart();
-        }}
-      >
-        START
-      </Text>
+function BackStartButton({
+  onStart,
+  onEnd,
+}: {
+  onStart: () => void;
+  onEnd: () => void;
+}) {
+  return (
+    <group position={[0, 0, -0.69]} rotation={[0, Math.PI, 0]}>
+
+      {/* END BUTTON - ABOVE START */}
+      <group position={[0, 0.28, 0]}>
+        <RoundedBox
+          args={[0.68, 0.31, 0.12]}
+          radius={0.09}
+          smoothness={5}
+          onClick={(e) => {
+            e.stopPropagation();
+            onEnd();
+          }}
+        >
+          <meshStandardMaterial
+            color="#A93C69"
+            emissive="#6D173D"
+            emissiveIntensity={0.4}
+          />
+        </RoundedBox>
+
+        <Text
+          position={[0, 0, 0.07]}
+          fontSize={0.15}
+          color="white"
+          anchorX="center"
+          anchorY="middle"
+          onClick={(e) => {
+            e.stopPropagation();
+            onEnd();
+          }}
+        >
+          END
+        </Text>
+      </group>
+
+      {/* START BUTTON - BELOW END */}
+      <group position={[0, -0.25, 0]}>
+        <RoundedBox
+          args={[0.68, 0.31, 0.12]}
+          radius={0.09}
+          smoothness={5}
+          onClick={(e) => {
+            e.stopPropagation();
+            onStart();
+          }}
+        >
+          <meshStandardMaterial
+            color="#E6294F"
+            emissive="#A80028"
+            emissiveIntensity={0.55}
+          />
+        </RoundedBox>
+
+        <Text
+          position={[0, 0, 0.07]}
+          fontSize={0.15}
+          color="white"
+          anchorX="center"
+          anchorY="middle"
+          onClick={(e) => {
+            e.stopPropagation();
+            onStart();
+          }}
+        >
+          START
+        </Text>
+      </group>
+
     </group>
   );
 }
 
+
 function Teddy({
   onStart,
+  onEnd,
   onPartClick,
   isTalking,
   heartExpanding,
 }: {
   onStart: () => void;
+  onEnd: () => void;
   onPartClick: (part: PartName) => void;
   isTalking: boolean;
   heartExpanding: boolean;
-}) {
+}){
   const mouthRef = useRef<THREE.Mesh>(null);
   const headRef = useRef<THREE.Group>(null);
 
@@ -329,18 +377,20 @@ function Teddy({
       ))}
 
       <Heart heartExpanding={heartExpanding} />
-      <BackStartButton onStart={onStart} />
+      <BackStartButton onStart={onStart} onEnd={onEnd} />
     </group>
   );
 }
 
 export default function Intro({
   onStart,
+  onEnd,
   onPartClick,
   isTalking,
   heartExpanding,
 }: {
   onStart: () => void;
+  onEnd: () => void;
   onPartClick: (part: PartName) => void;
   isTalking: boolean;
   heartExpanding: boolean;
@@ -350,6 +400,8 @@ export default function Intro({
       <Float speed={1} rotationIntensity={0} floatIntensity={0.12}>
         <Teddy
           onStart={onStart}
+          onEnd={onEnd}
+
           onPartClick={onPartClick}
           isTalking={isTalking}
           heartExpanding={heartExpanding}

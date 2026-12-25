@@ -1,13 +1,17 @@
 
-import { useRef, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { Canvas } from "@react-three/fiber";
 import { OrbitControls, Stars } from "@react-three/drei";
 import type { OrbitControls as OrbitControlsImpl } from "three-stdlib";
-
+import Memories from "./Components/Memories/Memories";
 import Intro from "./Components/Intro/Intro";
 import Reveal from "./Components/Reveal/Reveal";
+import End from "./Components/End/End";
+import Celebration from "./Components/Celebration/Celebration";
 
 type PartName = "head" | "ear" | "belly" | "hand" | "foot";
+
+type Page = "intro" | "reveal" | "end" | "celebration" | "memories" | "letter";
 
 const dialogues: Record<PartName, string[]> = {
   head: ["Hey! Don't mess up my hair! 😤", "Aww, that tickles! 🥰"],
@@ -18,13 +22,13 @@ const dialogues: Record<PartName, string[]> = {
 };
 
 export default function App() {
-  const [page, setPage] = useState<"intro" | "reveal">("intro");
+  const [page, setPage] = useState<Page>("intro");
   const [dialogue, setDialogue] = useState("");
   const [isTalking, setIsTalking] = useState(false);
   const [heartExpanding, setHeartExpanding] = useState(false);
 
   const controlsRef = useRef<OrbitControlsImpl>(null);
-  const audioContextRef = useRef<AudioContext | null>(null);
+
   const dialogueIndexRef = useRef<Record<PartName, number>>({
     head: 0,
     ear: 0,
@@ -33,26 +37,20 @@ export default function App() {
     foot: 0,
   });
 
+  // Celebration name from URL
+  const birthdayName =
+    new URLSearchParams(window.location.search).get("name")?.trim() ||
+    "Someone Special";
+
+  // Audio pop effect
   const playPop = () => {
     try {
-      const AudioContextClass =
-        window.AudioContext ||
-        (window as typeof window & { webkitAudioContext?: typeof AudioContext })
-          .webkitAudioContext;
-
-      if (!AudioContextClass) return;
-
-      if (!audioContextRef.current) {
-        audioContextRef.current = new AudioContextClass();
-      }
-
-      const ctx = audioContextRef.current;
-      if (ctx.state === "suspended") void ctx.resume();
-
+      const ctx = new AudioContext();
       const oscillator = ctx.createOscillator();
       const gain = ctx.createGain();
 
       oscillator.type = "sine";
+
       oscillator.frequency.setValueAtTime(650, ctx.currentTime);
       oscillator.frequency.exponentialRampToValueAtTime(
         280,
@@ -60,23 +58,47 @@ export default function App() {
       );
 
       gain.gain.setValueAtTime(0.0001, ctx.currentTime);
-      gain.gain.exponentialRampToValueAtTime(0.13, ctx.currentTime + 0.01);
-      gain.gain.exponentialRampToValueAtTime(0.0001, ctx.currentTime + 0.17);
+      gain.gain.exponentialRampToValueAtTime(
+        0.13,
+        ctx.currentTime + 0.01
+      );
+      gain.gain.exponentialRampToValueAtTime(
+        0.0001,
+        ctx.currentTime + 0.17
+      );
 
       oscillator.connect(gain);
       gain.connect(ctx.destination);
+
       oscillator.start();
       oscillator.stop(ctx.currentTime + 0.18);
+
+      oscillator.onended = () => void ctx.close();
     } catch (error) {
       console.warn("Audio unavailable:", error);
     }
   };
 
-  const speak = (text: string) => {
-    if (!("speechSynthesis" in window)) {
+  // Listen for Reveal -> Celebration navigation
+  useEffect(() => {
+    const goToCelebration = () => {
+      window.speechSynthesis?.cancel();
       setIsTalking(false);
-      return;
-    }
+      setDialogue("");
+      setPage("celebration");
+    };
+
+    window.addEventListener("birthday:celebrate", goToCelebration);
+
+    return () => {
+      window.removeEventListener("birthday:celebrate", goToCelebration);
+      window.speechSynthesis?.cancel();
+    };
+  }, []);
+
+  // Teddy voice
+  const speak = (text: string) => {
+    if (!("speechSynthesis" in window)) return;
 
     window.speechSynthesis.cancel();
 
@@ -92,6 +114,7 @@ export default function App() {
     window.speechSynthesis.speak(utterance);
   };
 
+  // Teddy interaction
   const handlePartClick = (part: PartName) => {
     if (heartExpanding) return;
 
@@ -106,6 +129,7 @@ export default function App() {
     speak(line);
   };
 
+  // Intro -> Reveal
   const handleStart = () => {
     if (heartExpanding) return;
 
@@ -118,13 +142,62 @@ export default function App() {
 
     window.setTimeout(() => {
       setPage("reveal");
+      setHeartExpanding(false);
     }, 1500);
   };
 
+  // Intro -> End
+  const handleEnd = () => {
+    window.speechSynthesis?.cancel();
+    setIsTalking(false);
+    setDialogue("");
+    setPage("end");
+  };
+
+  // End -> Intro
+  const handleBack = () => {
+    setHeartExpanding(false);
+    setDialogue("");
+    setPage("intro");
+  };
+
+  // Celebration -> Intro
+  // Replace this destination with Memories when that page is connected.
+  const handleCelebrationContinue = () => {
+    setPage("memories");
+  };
+
+  // END PAGE
+  if (page === "end") {
+    return <End onBack={handleBack} />;
+  }
+
+  // REVEAL PAGE
   if (page === "reveal") {
     return <Reveal />;
   }
 
+  // CELEBRATION PAGE
+  if (page === "celebration") {
+    return (
+      <Celebration
+        name={birthdayName}
+        onContinue={handleCelebrationContinue}
+      />
+    );
+  }
+
+  // MEMORIES PAGE
+  if (page === "memories") {
+    return (
+      <Memories
+        name={birthdayName}
+        onContinue={() => setPage("letter")}
+      />
+    );
+  }
+
+  // INTRO PAGE
   return (
     <main
       style={{
@@ -144,9 +217,24 @@ export default function App() {
 
         <ambientLight intensity={1.5} />
         <directionalLight position={[4, 5, 6]} intensity={2} />
-        <pointLight position={[-4, 2, 3]} color="#65DDE0" intensity={30} />
-        <pointLight position={[4, -2, 2]} color="#FF719A" intensity={25} />
-        <pointLight position={[0, 4, 2]} color="#FFE477" intensity={15} />
+
+        <pointLight
+          position={[-4, 2, 3]}
+          color="#65DDE0"
+          intensity={30}
+        />
+
+        <pointLight
+          position={[4, -2, 2]}
+          color="#FF719A"
+          intensity={25}
+        />
+
+        <pointLight
+          position={[0, 4, 2]}
+          color="#FFE477"
+          intensity={15}
+        />
 
         <Stars
           radius={70}
@@ -160,6 +248,7 @@ export default function App() {
 
         <Intro
           onStart={handleStart}
+          onEnd={handleEnd}
           onPartClick={handlePartClick}
           isTalking={isTalking}
           heartExpanding={heartExpanding}
@@ -219,7 +308,6 @@ export default function App() {
             letterSpacing: "2px",
             fontFamily: "sans-serif",
             pointerEvents: "none",
-            opacity: 0.8,
           }}
         >
           TOUCH THE TEDDY • ROTATE TO FIND THE SECRET

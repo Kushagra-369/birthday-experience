@@ -1,542 +1,1187 @@
 
-import { useState } from "react";
-import { motion, AnimatePresence } from "framer-motion";
-import { Sparkles, ArrowRight } from "lucide-react";
+import { useEffect, useMemo, useRef, useState } from "react";
+import type { RefObject } from "react";
+import { Canvas, useFrame } from "@react-three/fiber";
+import { Float, Sparkles } from "@react-three/drei";
+import * as THREE from "three";
+import { AnimatePresence, motion } from "framer-motion";
+import {
+  ArrowRight,
+  CakeSlice as CakeSliceIcon,
+  Heart,
+  Sparkles as SparkleIcon,
+  Volume2,
+  VolumeX,
+  RotateCcw,
+} from "lucide-react";
 
 interface CelebrationProps {
   name?: string;
   onContinue?: () => void;
 }
 
+type Stage = "intro" | "cake" | "cut" | "teddy" | "candles" | "fireworks";
+
 export default function Celebration({
   name = "Someone Special",
   onContinue,
 }: CelebrationProps) {
+  const [stage, setStage] = useState<Stage>("intro");
+  const [sound, setSound] = useState(true);
   const [candlesBlown, setCandlesBlown] = useState(false);
+  const [speaking, setSpeaking] = useState(false);
+  const timers = useRef<number[]>([]);
+
+  const later = (callback: () => void, delay: number) => {
+    const id = window.setTimeout(callback, delay);
+    timers.current.push(id);
+  };
+
+  useEffect(() => {
+    return () => {
+      timers.current.forEach(window.clearTimeout);
+      window.speechSynthesis?.cancel();
+    };
+  }, []);
+
+  const speak = (message: string) => {
+    if (!sound || !("speechSynthesis" in window)) return;
+
+    window.speechSynthesis.cancel();
+
+    const utterance = new SpeechSynthesisUtterance(message);
+    utterance.lang = "hi-IN";
+    utterance.rate = 0.88;
+    utterance.pitch = 1.12;
+
+    utterance.onstart = () => setSpeaking(true);
+    utterance.onend = () => setSpeaking(false);
+    utterance.onerror = () => setSpeaking(false);
+
+    window.speechSynthesis.speak(utterance);
+  };
+
+  const cutCake = () => {
+    setStage("cut");
+
+    later(() => {
+      setStage("teddy");
+      later(() => speak("Ye wala aapke liye."), 4400);
+    }, 3500);
+  };
+
+  const showCandles = () => {
+    window.speechSynthesis?.cancel();
+    setStage("candles");
+  };
+
+  const blowCandles = () => {
+    setCandlesBlown(true);
+    later(() => setStage("fireworks"), 1800);
+  };
+
+  const restart = () => {
+    timers.current.forEach(window.clearTimeout);
+    timers.current = [];
+    window.speechSynthesis?.cancel();
+    setCandlesBlown(false);
+    setSpeaking(false);
+    setStage("intro");
+  };
 
   return (
-    <section className="celebration">
+    <section className="birthday-celebration">
+      <div className="scene">
+        <Canvas
+          shadows
+          dpr={[1, 1.7]}
+          camera={{ position: [0, 2.1, 9], fov: 42 }}
+          gl={{ antialias: true, alpha: true }}
+        >
+          <color attach="background" args={["#21192b"]} />
+          <fog attach="fog" args={["#21192b", 15, 30]} />
 
-      <div className="celebration-glow" />
+          <ambientLight intensity={1.35} />
 
-      {/* Confetti */}
-      <div className="celebration-confetti">
-        {Array.from({ length: 45 }).map((_, i) => (
-          <span
-            key={i}
-            style={{
-              left: `${(i * 47) % 100}%`,
-              animationDelay: `${(i % 12) * 0.4}s`,
-              animationDuration: `${5 + (i % 6)}s`,
-            }}
+          <directionalLight
+            position={[5, 8, 5]}
+            intensity={2.8}
+            castShadow
+            shadow-mapSize-width={2048}
+            shadow-mapSize-height={2048}
           />
-        ))}
+
+          <pointLight position={[-5, 3, 2]} intensity={30} color="#d99bbd" />
+          <pointLight position={[4, 4, -4]} intensity={25} color="#e8bb86" />
+
+          <Sparkles
+            count={110}
+            scale={[15, 9, 10]}
+            size={2}
+            speed={0.25}
+            color="#f5d6ad"
+          />
+
+          <Scene stage={stage} candlesBlown={candlesBlown} />
+        </Canvas>
       </div>
 
-      <div className="celebration-content">
+      <div className="scene-vignette" />
 
-        <motion.div
-          className="celebration-label"
-          initial={{ opacity: 0, y: 20 }}
-          whileInView={{ opacity: 1, y: 0 }}
-          viewport={{ once: true }}
-        >
-          <Sparkles size={14} />
-          <span>A LITTLE MORE MAGIC FOR YOU</span>
-          <Sparkles size={14} />
-        </motion.div>
+      <button
+        className="sound-toggle"
+        onClick={() => {
+          setSound((value) => !value);
+          if (sound) window.speechSynthesis?.cancel();
+        }}
+      >
+        {sound ? <Volume2 size={16} /> : <VolumeX size={16} />}
+        {sound ? "Sound on" : "Sound off"}
+      </button>
 
-        <motion.h1
-          initial={{ opacity: 0, y: 30 }}
-          whileInView={{ opacity: 1, y: 0 }}
-          viewport={{ once: true }}
-          transition={{ duration: 1 }}
-        >
-          Let's Make a
-          <br />
-          <span>Wish Come True.</span>
-        </motion.h1>
-
-        <motion.p
-          className="celebration-description"
-          initial={{ opacity: 0 }}
-          whileInView={{ opacity: 1 }}
-          viewport={{ once: true }}
-          transition={{ delay: 0.5 }}
-        >
-          A special day, a special person, and a thousand
-          reasons to smile.
-        </motion.p>
-
-        {/* Birthday Cake */}
-        <motion.div
-          className="cake-container"
-          initial={{ opacity: 0, scale: 0.7, y: 50 }}
-          whileInView={{ opacity: 1, scale: 1, y: 0 }}
-          viewport={{ once: true }}
-          transition={{ duration: 1.2, type: "spring" }}
-        >
-
-          <div className="cake-glow" />
-
-          <div className="candles">
-
-            {[0, 1, 2].map((candle) => (
-              <div className="candle" key={candle}>
-                <AnimatePresence>
-                  {!candlesBlown && (
-                    <motion.div
-                      className="flame"
-                      initial={{ opacity: 0, scale: 0 }}
-                      animate={{
-                        opacity: 1,
-                        scale: [1, 1.15, 0.9, 1],
-                        rotate: [-3, 3, -3],
-                      }}
-                      exit={{
-                        opacity: 0,
-                        scale: 0,
-                        y: -15,
-                      }}
-                      transition={{
-                        duration: 0.7,
-                        repeat: Infinity,
-                      }}
-                    />
-                  )}
-                </AnimatePresence>
-                <div className="candle-stick" />
-              </div>
-            ))}
-
-          </div>
-
-          <div className="cake-top">
-            <div className="cake-icing" />
-            <span>✦</span>
-          </div>
-
-          <div className="cake-middle">
-            <div className="cake-drip" />
-          </div>
-
-          <div className="cake-bottom">
-            <div className="cake-decoration">✦　✧　✦</div>
-          </div>
-
-          <div className="cake-plate" />
-
-        </motion.div>
-
-        {/* Wish Button */}
+      <main className={`celebration-ui stage-${stage}`}>
         <AnimatePresence mode="wait">
-          {!candlesBlown ? (
-            <motion.button
-              key="wish"
-              className="wish-button"
-              initial={{ opacity: 0, y: 20 }}
-              whileInView={{ opacity: 1, y: 0 }}
-              viewport={{ once: true }}
-              onClick={() => setCandlesBlown(true)}
-            >
-              <span>Make a Wish & Blow Candles</span>
-              <Sparkles size={16} />
-            </motion.button>
-          ) : (
+          {stage === "intro" && (
             <motion.div
-              key="wish-done"
-              className="wish-message"
-              initial={{ opacity: 0, scale: 0.8 }}
+              key="intro"
+              className="stage-copy intro-copy"
+              initial={{ opacity: 0, y: 25 }}
+              animate={{ opacity: 1, y: 0 }}
+              exit={{ opacity: 0, y: -20 }}
+            >
+              <div className="eyebrow">
+                <SparkleIcon size={15} /> A LITTLE MAGIC IS WAITING
+              </div>
+
+              <h1>
+                It's time to
+                <br />
+                <em>celebrate you.</em>
+              </h1>
+
+              <p>
+                Some days deserve more than just a wish.
+                <br />
+                This one deserves a little celebration.
+              </p>
+
+              <button className="main-button" onClick={() => setStage("cake")}>
+                Begin the Party <SparkleIcon size={17} />
+              </button>
+            </motion.div>
+          )}
+
+          {stage === "cake" && (
+            <motion.div
+              key="cake"
+              className="stage-copy cake-copy"
+              initial={{ opacity: 0, y: -15 }}
+              animate={{ opacity: 1, y: 0 }}
+              exit={{ opacity: 0 }}
+            >
+              <div className="eyebrow">
+                <Heart size={14} /> MADE WITH LOVE
+              </div>
+
+              <h1>
+                A cake, just
+                <br />
+                <em>for you.</em>
+              </h1>
+
+              <p>Every celebration needs something sweet.</p>
+
+              <button className="main-button" onClick={cutCake}>
+                Cut the Cake <CakeSliceIcon size={17} />
+              </button>
+            </motion.div>
+          )}
+
+          {stage === "cut" && (
+            <motion.div
+              key="cut"
+              className="stage-copy cake-copy"
+              initial={{ opacity: 0, y: -15 }}
+              animate={{ opacity: 1, y: 0 }}
+              exit={{ opacity: 0 }}
+            >
+              <div className="eyebrow">
+                <SparkleIcon size={14} /> A SWEET LITTLE MOMENT
+              </div>
+
+              <h1>
+                The first
+                <br />
+                <em>slice is yours.</em>
+              </h1>
+
+              <p>Freshly cut, specially for you.</p>
+            </motion.div>
+          )}
+
+          {stage === "teddy" && (
+            <motion.div
+              key="teddy"
+              className="stage-copy teddy-copy"
+              initial={{ opacity: 0, y: -15 }}
+              animate={{ opacity: 1, y: 0 }}
+              exit={{ opacity: 0 }}
+            >
+              <div className="eyebrow">
+                <Heart size={14} /> PERSONALLY SERVED
+              </div>
+
+              <h1>
+                This one's
+                <br />
+                <em>for you.</em>
+              </h1>
+
+              <p>Your little friend has something for you...</p>
+
+              <motion.div
+                className="speech-bubble"
+                initial={{ opacity: 0, y: 10, scale: 0.9 }}
+                animate={{ opacity: 1, y: 0, scale: 1 }}
+                transition={{ delay: 4.1 }}
+              >
+                Ye wala aapke liye. 💗
+                {speaking && <span className="speaking-dot"> ●</span>}
+              </motion.div>
+
+              <button className="main-button" onClick={showCandles}>
+                One More Surprise <SparkleIcon size={17} />
+              </button>
+            </motion.div>
+          )}
+
+          {stage === "candles" && (
+            <motion.div
+              key="candles"
+              className="stage-copy cake-copy"
+              initial={{ opacity: 0, y: -15 }}
+              animate={{ opacity: 1, y: 0 }}
+              exit={{ opacity: 0 }}
+            >
+              <div className="eyebrow">
+                <SparkleIcon size={14} /> YOUR SPECIAL MOMENT
+              </div>
+
+              <h1>
+                Close your eyes.
+                <br />
+                <em>Make a wish.</em>
+              </h1>
+
+              <p>Think of something your heart truly wishes for.</p>
+
+              {!candlesBlown ? (
+                <button className="main-button" onClick={blowCandles}>
+                  Blow the Candles <Heart size={17} />
+                </button>
+              ) : (
+                <p className="wish-message">
+                  May your wish find its way to you. ✨
+                </p>
+              )}
+            </motion.div>
+          )}
+
+          {stage === "fireworks" && (
+            <motion.div
+              key="fireworks"
+              className="stage-copy finale-copy"
+              initial={{ opacity: 0, scale: 0.88 }}
               animate={{ opacity: 1, scale: 1 }}
             >
-              <span>✨</span>
-              <p>Your wish is on its way, {name}.</p>
+              <div className="eyebrow">
+                <SparkleIcon size={15} /> A DAY MADE FOR YOU
+              </div>
+
+              <h1>
+                Happy Birthday,
+                <br />
+                <em>{name}!</em>
+              </h1>
+
+              <p>
+                May life keep surprising you with beautiful moments.
+                <br />
+                You deserve every bit of happiness.
+              </p>
+
+              <div className="final-heart">♡</div>
+
+              <button className="main-button" onClick={onContinue}>
+                Continue <ArrowRight size={17} />
+              </button>
+
+              <button className="relive-button" onClick={restart}>
+                <RotateCcw size={14} />
+                Relive this moment
+              </button>
             </motion.div>
           )}
         </AnimatePresence>
-
-        <motion.button
-          className="celebration-next"
-          onClick={onContinue}
-          initial={{ opacity: 0 }}
-          whileInView={{ opacity: 1 }}
-          viewport={{ once: true }}
-          transition={{ delay: 1 }}
-        >
-          Continue the Journey
-          <ArrowRight size={16} />
-        </motion.button>
-
-      </div>
+      </main>
 
       <div className="celebration-footer">
-        THIS MOMENT IS WORTH CELEBRATING
+        MADE WITH A LITTLE EXTRA LOVE
       </div>
 
       <style>{`
-        .celebration {
+        .birthday-celebration {
           position: relative;
-          min-height: 100svh;
-          width: 100%;
-          overflow: hidden;
           isolation: isolate;
-          display: flex;
-          align-items: center;
-          justify-content: center;
-          background: #080812;
-          color: white;
-          font-family: Georgia, serif;
-          padding: 70px 15px;
-        }
-
-        .celebration-glow {
-          position: absolute;
-          z-index: -1;
-          width: 600px;
-          height: 600px;
-          border-radius: 50%;
-          background: radial-gradient(
-            circle,
-            rgba(126, 78, 190, 0.17),
-            rgba(217, 182, 111, 0.06) 45%,
-            transparent 70%
-          );
-          animation: celebrationGlow 6s ease-in-out infinite;
-        }
-
-        .celebration-content {
           width: 100%;
-          max-width: 850px;
-          text-align: center;
-          z-index: 2;
+          min-height: 100vh;
+          min-height: 100svh;
+          overflow: hidden;
+          background: #21192b;
+          color: #fff0e9;
+          font-family: Georgia, 'Times New Roman', serif;
         }
 
-        .celebration-label {
-          display: flex;
-          justify-content: center;
-          align-items: center;
-          gap: 12px;
-          color: #d9b66f;
-          font: 9px Arial, sans-serif;
-          letter-spacing: 4px;
-        }
-
-        .celebration h1 {
-          font-size: clamp(42px, 7vw, 76px);
-          font-weight: 400;
-          line-height: 1.15;
-          margin: 30px 0 15px;
-          letter-spacing: -2px;
-        }
-
-        .celebration h1 span {
-          font-style: italic;
-          background: linear-gradient(
-            100deg,
-            #d9b66f,
-            #fff0c5,
-            #b99be9
-          );
-          background-clip: text;
-          -webkit-background-clip: text;
-          color: transparent;
-        }
-
-        .celebration-description {
-          font: 13px/1.8 Arial, sans-serif;
-          color: #aaa2bd;
-          margin: 0 auto;
-          max-width: 440px;
-        }
-
-        /* Cake */
-
-        .cake-container {
-          position: relative;
-          width: 260px;
-          height: 240px;
-          margin: 55px auto 25px;
-          display: flex;
-          align-items: flex-end;
-          flex-direction: column;
-          justify-content: flex-end;
-        }
-
-        .cake-glow {
-          position: absolute;
-          width: 250px;
-          height: 150px;
-          bottom: 25px;
-          left: 5px;
-          background: radial-gradient(
-            ellipse,
-            rgba(217, 182, 111, 0.23),
-            transparent 70%
-          );
-          filter: blur(20px);
-        }
-
-        .candles {
-          position: absolute;
-          top: 0;
-          left: 50%;
-          transform: translateX(-50%);
-          display: flex;
-          gap: 23px;
-          z-index: 3;
-        }
-
-        .candle {
-          position: relative;
-          display: flex;
-          flex-direction: column;
-          align-items: center;
-        }
-
-        .candle-stick {
-          width: 9px;
-          height: 43px;
-          border-radius: 3px;
-          background: repeating-linear-gradient(
-            135deg,
-            #f1dba5,
-            #f1dba5 5px,
-            #b99a64 5px,
-            #b99a64 9px
-          );
-        }
-
-        .flame {
-          width: 13px;
-          height: 20px;
-          margin-bottom: 4px;
-          border-radius: 50% 50% 40% 40%;
-          background: linear-gradient(
-            to top,
-            #ff9d36,
-            #fff1a5
-          );
-          box-shadow:
-            0 0 12px #ffb347,
-            0 0 30px rgba(255, 174, 68, 0.6);
-          transform-origin: bottom;
-        }
-
-        .cake-top {
-          position: relative;
-          width: 125px;
-          height: 45px;
-          border-radius: 50% 50% 8px 8px;
-          background: linear-gradient(135deg, #e9c98d, #aa7d4b);
-          display: flex;
-          justify-content: center;
-          align-items: center;
-          z-index: 2;
-          color: #fff2cc;
-        }
-
-        .cake-icing {
-          position: absolute;
-          top: 8px;
-          width: 100%;
-          height: 15px;
-          background: #f8e4bd;
-          border-radius: 50%;
-        }
-
-        .cake-top span {
-          z-index: 2;
-          margin-top: 10px;
-          font-size: 20px;
-        }
-
-        .cake-middle {
-          width: 165px;
-          height: 48px;
-          margin-top: -3px;
-          border-radius: 4px 4px 10px 10px;
-          background: linear-gradient(90deg, #754b8b, #c39ad7, #754b8b);
-          position: relative;
-          z-index: 2;
-        }
-
-        .cake-drip {
-          position: absolute;
-          top: 0;
-          left: 0;
-          width: 100%;
-          height: 12px;
-          background: #e7c4e8;
-          border-radius: 50%;
-        }
-
-        .cake-bottom {
-          width: 205px;
-          height: 48px;
-          margin-top: -3px;
-          border-radius: 5px 5px 13px 13px;
-          background: linear-gradient(90deg, #8e5b39, #d9a66e, #8e5b39);
-          display: flex;
-          align-items: center;
-          justify-content: center;
-          position: relative;
-          z-index: 2;
-        }
-
-        .cake-decoration {
-          color: #fff0c5;
-          font-size: 13px;
-        }
-
-        .cake-plate {
-          width: 240px;
-          height: 12px;
-          border-radius: 50%;
-          background: linear-gradient(90deg, #8c759c, #ead9ef, #8c759c);
-          margin-top: -2px;
-          z-index: 2;
-        }
-
-        /* Buttons */
-
-        .wish-button,
-        .celebration-next {
-          display: inline-flex;
-          justify-content: center;
-          align-items: center;
-          gap: 15px;
-          padding: 15px 22px;
-          margin: 10px 5px;
-          border: 1px solid rgba(217, 182, 111, 0.5);
-          background: rgba(217, 182, 111, 0.06);
-          color: #f2dba9;
-          font: 10px Arial, sans-serif;
-          letter-spacing: 1.5px;
-          text-transform: uppercase;
-          cursor: pointer;
-          transition: 0.3s ease;
-        }
-
-        .wish-button:hover,
-        .celebration-next:hover {
-          background: #d9b66f;
-          color: #080812;
-          transform: translateY(-3px);
-        }
-
-        .wish-message {
-          color: #e9c77f;
-          font-size: 15px;
-          margin: 15px 0;
-        }
-
-        .wish-message span {
-          font-size: 25px;
-        }
-
-        .celebration-next {
-          display: flex;
-          margin: 30px auto 0;
-          border-color: rgba(185, 155, 233, 0.4);
-          color: #c9b5f0;
-        }
-
-        /* Confetti */
-
-        .celebration-confetti {
+        .scene {
           position: absolute;
           inset: 0;
+          z-index: 0;
+        }
+
+        .scene canvas {
+          display: block;
+          width: 100% !important;
+          height: 100% !important;
+        }
+
+        .scene-vignette {
+          position: absolute;
+          inset: 0;
+          z-index: 1;
+          pointer-events: none;
+          background:
+            linear-gradient(180deg, rgba(23,17,31,.25), transparent 48%, rgba(23,17,31,.22)),
+            radial-gradient(ellipse at center, transparent 30%, rgba(17,12,25,.28) 100%);
+        }
+
+        .celebration-ui {
+          position: relative;
+          z-index: 2;
+          width: 100%;
+          min-height: 100vh;
+          min-height: 100svh;
+          display: flex;
+          justify-content: center;
+          text-align: center;
           pointer-events: none;
         }
 
-        .celebration-confetti span {
+        .stage-copy {
+          width: min(760px, 92vw);
+          padding: 90px 18px 100px;
+          pointer-events: none;
+        }
+
+        .stage-copy > * {
+          pointer-events: auto;
+        }
+
+        .intro-copy,
+        .finale-copy {
+          align-self: center;
+          padding-top: 0;
+          transform: translateY(-20px);
+        }
+
+        .cake-copy,
+        .teddy-copy {
+          padding-top: clamp(42px, 5.5vh, 68px);
+        }
+
+        .eyebrow {
+          display: flex;
+          align-items: center;
+          justify-content: center;
+          gap: 9px;
+          color: #e7c9a6;
+          font: 10px Arial, sans-serif;
+          letter-spacing: 3px;
+          margin-bottom: 18px;
+        }
+
+        .stage-copy h1 {
+          color: #fff0e9;
+          font-size: clamp(44px, 5.5vw, 72px);
+          font-weight: 400;
+          line-height: .98;
+          letter-spacing: -2.5px;
+          margin: 0;
+          text-shadow: 0 5px 30px #160f1c66;
+        }
+
+        .stage-copy h1 em {
+          color: #e9bfc0;
+          font-weight: 400;
+        }
+
+        .stage-copy p {
+          color: #c8b8c8;
+          font: 13px/1.7 Arial, sans-serif;
+          margin: 14px 0 18px;
+        }
+
+        .main-button {
+          display: inline-flex;
+          align-items: center;
+          justify-content: center;
+          gap: 12px;
+          padding: 13px 24px;
+          border: 1px solid #f4d4d055;
+          border-radius: 40px;
+          background: linear-gradient(120deg, #c17f91, #9475a8);
+          color: #fff7f1;
+          font: 10px Arial, sans-serif;
+          letter-spacing: 1.8px;
+          text-transform: uppercase;
+          cursor: pointer;
+          box-shadow: 0 10px 35px #120d1b66, inset 0 1px #ffffff44;
+          transition: transform .25s ease, filter .25s ease;
+        }
+
+        .main-button:hover {
+          transform: translateY(-3px);
+          filter: brightness(1.12);
+        }
+
+        .sound-toggle {
           position: absolute;
-          top: -20px;
-          width: 4px;
-          height: 8px;
-          background: #d9b66f;
-          border-radius: 2px;
-          opacity: 0;
-          animation: confettiFall 8s linear infinite;
+          z-index: 5;
+          top: 22px;
+          right: 22px;
+          display: flex;
+          align-items: center;
+          gap: 8px;
+          border: 1px solid #ffffff25;
+          border-radius: 30px;
+          background: #ffffff0c;
+          color: #e8d7df;
+          padding: 10px 14px;
+          font: 10px Arial, sans-serif;
+          cursor: pointer;
+          backdrop-filter: blur(10px);
         }
 
-        .celebration-confetti span:nth-child(3n) {
-          background: #b99be9;
+        .speech-bubble {
+          display: table;
+          margin: 16px auto 18px;
+          padding: 12px 22px;
+          border-radius: 30px;
+          color: #76506b;
+          background: #fff2eb;
+          box-shadow: 0 8px 30px #0003;
+          font-size: 15px;
         }
 
-        .celebration-confetti span:nth-child(3n + 1) {
-          background: #f4dfb2;
+        .speaking-dot {
+          color: #d47f9c;
+          font-size: 9px;
+        }
+
+        .wish-message {
+          color: #f3d6b7 !important;
+          font-family: Georgia, serif !important;
+          font-size: 20px !important;
+        }
+
+        .final-heart {
+          color: #f0b4ca;
+          font-size: 70px;
+          line-height: 1;
+          margin: 12px 0 20px;
+          text-shadow: 0 0 35px #f0a9c888;
+        }
+
+        .relive-button {
+          display: flex;
+          align-items: center;
+          justify-content: center;
+          gap: 8px;
+          margin: 20px auto 0;
+          padding: 10px 15px;
+          border: 1px solid #ffffff25;
+          border-radius: 30px;
+          background: #ffffff0a;
+          color: #d7c2d5;
+          font: 11px Arial, sans-serif;
+          letter-spacing: .7px;
+          cursor: pointer;
+          transition: background .2s ease, color .2s ease;
+        }
+
+        .relive-button:hover {
+          background: #ffffff18;
+          color: #fff0e9;
         }
 
         .celebration-footer {
           position: absolute;
-          bottom: 22px;
-          color: #716981;
+          z-index: 3;
+          bottom: 18px;
+          left: 0;
+          width: 100%;
+          text-align: center;
+          color: #96879d;
           font: 8px Arial, sans-serif;
           letter-spacing: 3px;
-          text-align: center;
+          pointer-events: none;
         }
 
-        @keyframes celebrationGlow {
-          0%, 100% { transform: scale(0.9); opacity: 0.6; }
-          50% { transform: scale(1.1); opacity: 1; }
-        }
-
-        @keyframes confettiFall {
-          0% {
-            transform: translateY(0) rotate(0);
-            opacity: 0;
-          }
-          15% { opacity: 0.8; }
-          85% { opacity: 0.7; }
-          100% {
-            transform: translateY(110vh) rotate(600deg);
-            opacity: 0;
-          }
-        }
-
-        @media(max-width: 600px) {
-          .celebration h1 {
-            font-size: 43px;
+        @media (max-width: 650px) {
+          .stage-copy {
+            padding-top: 95px;
           }
 
-          .celebration-label {
-            font-size: 7px;
-            letter-spacing: 2px;
-            gap: 7px;
+          .intro-copy,
+          .finale-copy {
+            padding-top: 0;
           }
 
-          .celebration-description {
+          .cake-copy,
+          .teddy-copy {
+            padding-top: 72px;
+          }
+
+          .stage-copy h1 {
+            font-size: clamp(40px, 11vw, 58px);
+          }
+
+          .stage-copy p {
             font-size: 11px;
           }
 
-          .cake-container {
-            transform: scale(0.85);
-            margin: 30px auto 15px;
-          }
-
-          .wish-button,
-          .celebration-next {
-            font-size: 8px;
-            padding: 14px 15px;
+          .sound-toggle {
+            top: 13px;
+            right: 12px;
           }
 
           .celebration-footer {
+            bottom: 12px;
             font-size: 7px;
-            letter-spacing: 2px;
           }
         }
 
-        @media(prefers-reduced-motion: reduce) {
-          .celebration *,
-          .celebration *::before,
-          .celebration *::after {
-            animation-duration: 0.01ms !important;
-            animation-iteration-count: 1 !important;
+        @media (max-height: 700px) and (min-width: 651px) {
+          .cake-copy,
+          .teddy-copy {
+            padding-top: 32px;
+          }
+
+          .stage-copy h1 {
+            font-size: 52px;
+          }
+
+          .stage-copy p {
+            margin: 9px 0 12px;
           }
         }
       `}</style>
-
     </section>
+  );
+}
+
+/* ================= 3D SCENE ================= */
+
+function Scene({
+  stage,
+  candlesBlown,
+}: {
+  stage: Stage;
+  candlesBlown: boolean;
+}) {
+  useFrame(({ camera }) => {
+    camera.position.x = THREE.MathUtils.lerp(camera.position.x, 0, 0.035);
+    camera.position.y = THREE.MathUtils.lerp(camera.position.y, 2.1, 0.035);
+    camera.position.z = THREE.MathUtils.lerp(camera.position.z, 9, 0.035);
+    camera.lookAt(0, 1, 0);
+  });
+
+  return (
+    <>
+      <Ground />
+
+      {(stage === "cake" || stage === "cut") && (
+        <CakeScene cutting={stage === "cut"} />
+      )}
+
+      {stage === "teddy" && <ServingScene />}
+
+      {stage === "candles" && (
+        <CakeScene candlesBlown={candlesBlown} />
+      )}
+
+      {stage === "fireworks" && (
+        <>
+          <CakeScene candlesBlown />
+          <FireworkParticles />
+        </>
+      )}
+    </>
+  );
+}
+
+function Ground() {
+  return (
+    <mesh
+      rotation={[-Math.PI / 2, 0, 0]}
+      position={[0, -1.55, 0]}
+      receiveShadow
+    >
+      <planeGeometry args={[200, 200]} />
+      <meshStandardMaterial color="#21192b" roughness={0.85} />
+    </mesh>
+  );
+}
+
+/* ================= CAKE ================= */
+
+function CakeScene({
+  cutting = false,
+  candlesBlown = false,
+}: {
+  cutting?: boolean;
+  candlesBlown?: boolean;
+}) {
+  return (
+    <group position={[0, -1.35, 0]}>
+      <Float speed={0.8} rotationIntensity={0.01} floatIntensity={0.04}>
+        <CakeBody />
+
+        {cutting && <CuttingAction />}
+
+        {!cutting && (
+          <group position={[0, 1.52, 0]}>
+            {[-0.48, 0, 0.48].map((x, i) => (
+              <Candle
+                key={i}
+                position={[x, 0, i === 1 ? 0.08 : -0.08]}
+                blown={candlesBlown}
+              />
+            ))}
+          </group>
+        )}
+      </Float>
+    </group>
+  );
+}
+
+function CakeBody() {
+  return (
+    <group>
+      <mesh position={[0, 0.43, 0]} castShadow receiveShadow>
+        <cylinderGeometry args={[1.65, 1.65, 0.68, 96]} />
+        <meshStandardMaterial color="#bd765e" roughness={0.72} />
+      </mesh>
+
+      <mesh position={[0, 0.82, 0]} castShadow>
+        <cylinderGeometry args={[1.67, 1.67, 0.2, 96]} />
+        <meshStandardMaterial color="#fff0d9" roughness={0.48} />
+      </mesh>
+
+      <mesh position={[0, 1.1, 0]} castShadow>
+        <cylinderGeometry args={[1.65, 1.65, 0.42, 96]} />
+        <meshStandardMaterial color="#d99a78" roughness={0.68} />
+      </mesh>
+
+      <mesh position={[0, 1.34, 0]} castShadow>
+        <cylinderGeometry args={[1.67, 1.67, 0.12, 96]} />
+        <meshStandardMaterial color="#f9dfd0" roughness={0.3} />
+      </mesh>
+
+      {Array.from({ length: 22 }).map((_, i) => {
+        const angle = (i / 22) * Math.PI * 2;
+        const radius = 1.61;
+        const height = 0.17 + (i % 3) * 0.07;
+
+        return (
+          <mesh
+            key={i}
+            position={[
+              Math.cos(angle) * radius,
+              1.25 - height / 2,
+              Math.sin(angle) * radius,
+            ]}
+          >
+            <sphereGeometry args={[0.12, 16, 16]} />
+            <meshStandardMaterial color="#f9dfd0" roughness={0.3} />
+          </mesh>
+        );
+      })}
+
+      <mesh position={[0, 0.04, 0]} castShadow>
+        <cylinderGeometry args={[1.95, 1.85, 0.12, 96]} />
+        <meshStandardMaterial
+          color="#d8c4dc"
+          metalness={0.35}
+          roughness={0.24}
+        />
+      </mesh>
+
+      <mesh position={[0, -0.04, 0]}>
+        <cylinderGeometry args={[1.6, 1.6, 0.08, 96]} />
+        <meshStandardMaterial color="#947d9f" metalness={0.35} />
+      </mesh>
+
+      {Array.from({ length: 9 }).map((_, i) => {
+        const angle = (i / 9) * Math.PI * 2;
+        return (
+          <mesh
+            key={i}
+            position={[
+              Math.cos(angle) * 1.2,
+              1.43,
+              Math.sin(angle) * 1.2,
+            ]}
+          >
+            <sphereGeometry args={[0.12, 24, 24]} />
+            <meshStandardMaterial
+              color={i % 2 ? "#b94f67" : "#e8b77d"}
+              roughness={0.3}
+            />
+          </mesh>
+        );
+      })}
+    </group>
+  );
+}
+
+/* ================= CAKE CUTTING ================= */
+
+function CuttingAction() {
+  const knife = useRef<THREE.Group>(null);
+  const slice = useRef<THREE.Group>(null);
+  const time = useRef(0);
+
+  const wedge = useMemo(() => {
+    const shape = new THREE.Shape();
+    const r = 1.62;
+    const a = -0.2;
+    const b = 0.58;
+
+    shape.moveTo(0, 0);
+    shape.lineTo(Math.cos(a) * r, Math.sin(a) * r);
+    shape.absarc(0, 0, r, a, b, false);
+    shape.lineTo(0, 0);
+
+    return new THREE.ExtrudeGeometry(shape, {
+      depth: 0.48,
+      bevelEnabled: false,
+      curveSegments: 40,
+    });
+  }, []);
+
+  useFrame((_, delta) => {
+    time.current += delta;
+    const t = time.current;
+
+    if (knife.current) {
+      const down = THREE.MathUtils.clamp(t / 1.5, 0, 1);
+      knife.current.position.y = THREE.MathUtils.lerp(3.3, 1.35, down);
+      knife.current.rotation.z = THREE.MathUtils.lerp(-0.5, 0.04, down);
+    }
+
+    if (slice.current) {
+      const progress = THREE.MathUtils.clamp((t - 1.5) / 1.35, 0, 1);
+      const eased = progress * progress * (3 - 2 * progress);
+
+      slice.current.position.x = THREE.MathUtils.lerp(0, 1.5, eased);
+      slice.current.position.z = THREE.MathUtils.lerp(0, 0.7, eased);
+      slice.current.position.y = THREE.MathUtils.lerp(1.42, 1.5, eased);
+      slice.current.rotation.y = THREE.MathUtils.lerp(0, -0.18, eased);
+    }
+  });
+
+  return (
+    <>
+      <mesh position={[0.4, 1.415, 0.2]} rotation={[0, 0, -0.3]}>
+        <boxGeometry args={[0.035, 0.012, 2.3]} />
+        <meshStandardMaterial color="#a45e50" />
+      </mesh>
+
+      <group
+        ref={slice}
+        position={[0, 1.42, 0]}
+        rotation={[-Math.PI / 2, 0, 0]}
+      >
+        <mesh geometry={wedge} castShadow receiveShadow>
+          <meshStandardMaterial
+            color="#f4d4bf"
+            roughness={0.48}
+            side={THREE.DoubleSide}
+          />
+        </mesh>
+      </group>
+
+      <group
+        ref={knife}
+        position={[0.7, 3.3, 0.2]}
+        rotation={[0, 0, -0.5]}
+      >
+        <mesh position={[0, -0.47, 0]} castShadow>
+          <boxGeometry args={[0.13, 1.05, 0.045]} />
+          <meshStandardMaterial
+            color="#dfe6ed"
+            metalness={0.9}
+            roughness={0.18}
+          />
+        </mesh>
+
+        <mesh position={[0, 0.28, 0]} castShadow>
+          <capsuleGeometry args={[0.09, 0.55, 6, 12]} />
+          <meshStandardMaterial color="#4c2e35" roughness={0.35} />
+        </mesh>
+      </group>
+    </>
+  );
+}
+
+/* ================= CANDLES ================= */
+
+function Candle({
+  position,
+  blown,
+}: {
+  position: [number, number, number];
+  blown: boolean;
+}) {
+  return (
+    <group position={position}>
+      <mesh castShadow>
+        <cylinderGeometry args={[0.055, 0.055, 0.48, 16]} />
+        <meshStandardMaterial color="#f7d9e4" roughness={0.4} />
+      </mesh>
+
+      {!blown && <Flame position={[0, 0.34, 0]} />}
+    </group>
+  );
+}
+
+function Flame({ position }: { position: [number, number, number] }) {
+  const flame = useRef<THREE.Mesh>(null);
+
+  useFrame(({ clock }) => {
+    if (!flame.current) return;
+    const t = clock.elapsedTime;
+    flame.current.scale.y = 1 + Math.sin(t * 12) * 0.12;
+    flame.current.rotation.z = Math.sin(t * 8) * 0.12;
+  });
+
+  return (
+    <group position={position}>
+      <mesh ref={flame} position={[0, 0.12, 0]}>
+        <sphereGeometry args={[0.085, 16, 16]} />
+        <meshBasicMaterial color="#ffbd68" />
+      </mesh>
+      <pointLight color="#ffb65c" intensity={1.4} distance={2.2} />
+    </group>
+  );
+}
+
+/* ================= TEDDY SERVING ANIMATION ================= */
+
+function ServingScene() {
+  const teddy = useRef<THREE.Group>(null);
+  const servingArm = useRef<THREE.Group>(null);
+  const time = useRef(0);
+
+  useFrame((_, delta) => {
+    time.current += delta;
+    const t = time.current;
+
+    // PHASE 1: Teddy AND the attached cake approach the camera.
+    const approach = THREE.MathUtils.clamp(t / 3.3, 0, 1);
+    const approachEase = 1 - Math.pow(1 - approach, 3);
+
+    if (teddy.current) {
+      teddy.current.position.z = THREE.MathUtils.lerp(
+        -3.2,
+        -0.65,
+        approachEase
+      );
+
+      teddy.current.position.y = THREE.MathUtils.lerp(
+        -1.05,
+        -0.82,
+        approachEase
+      );
+
+      // Teddy genuinely grows as it approaches.
+      teddy.current.scale.setScalar(
+        THREE.MathUtils.lerp(0.72, 1.02, approachEase)
+      );
+    }
+
+    // PHASE 2: Only the cake-carrying arm reaches further forward.
+    const extend = THREE.MathUtils.clamp((t - 3.3) / 1.8, 0, 1);
+    const extendEase = extend * extend * (3 - 2 * extend);
+
+    if (servingArm.current) {
+      servingArm.current.position.x = THREE.MathUtils.lerp(
+        0.78,
+        0.58,
+        extendEase
+      );
+
+      servingArm.current.position.y = THREE.MathUtils.lerp(
+        1.18,
+        1.43,
+        extendEase
+      );
+
+      servingArm.current.position.z = THREE.MathUtils.lerp(
+        0.35,
+        2.45,
+        extendEase
+      );
+
+      servingArm.current.rotation.x = THREE.MathUtils.lerp(
+        0,
+        -0.12,
+        extendEase
+      );
+
+      servingArm.current.rotation.z = THREE.MathUtils.lerp(
+        -0.22,
+        -0.08,
+        extendEase
+      );
+    }
+  });
+
+  return (
+    <group>
+      <group
+        ref={teddy}
+        position={[-0.85, -1.05, -3.2]}
+        scale={0.72}
+      >
+        <TeddyModel servingArm={servingArm} />
+      </group>
+    </group>
+  );
+}
+
+function TeddyModel({
+  servingArm,
+}: {
+  servingArm: RefObject<THREE.Group | null>;
+}) {
+  return (
+    <group>
+      {/* Feet */}
+      {[-0.5, 0.5].map((x) => (
+        <mesh key={x} position={[x, 0.25, 0]} castShadow>
+          <sphereGeometry args={[0.43, 32, 32]} />
+          <meshStandardMaterial color="#b87c4e" roughness={0.9} />
+        </mesh>
+      ))}
+
+      {/* Body */}
+      <mesh position={[0, 0.95, 0]} castShadow>
+        <sphereGeometry args={[0.8, 40, 40]} />
+        <meshStandardMaterial color="#c58b5d" roughness={0.9} />
+      </mesh>
+
+      <mesh position={[0, 0.9, 0.68]}>
+        <sphereGeometry args={[0.46, 32, 32]} />
+        <meshStandardMaterial color="#f0d3ae" roughness={0.95} />
+      </mesh>
+
+      {/* Head */}
+      <mesh position={[0, 2.05, 0.04]} castShadow>
+        <sphereGeometry args={[0.9, 48, 48]} />
+        <meshStandardMaterial color="#c58b5d" roughness={0.9} />
+      </mesh>
+
+      {/* Ears */}
+      {[-0.68, 0.68].map((x) => (
+        <group key={x} position={[x, 2.73, 0]}>
+          <mesh castShadow>
+            <sphereGeometry args={[0.29, 28, 28]} />
+            <meshStandardMaterial color="#b87c4e" roughness={0.9} />
+          </mesh>
+          <mesh position={[0, 0, 0.2]}>
+            <sphereGeometry args={[0.17, 20, 20]} />
+            <meshStandardMaterial color="#e8a6a3" roughness={0.9} />
+          </mesh>
+        </group>
+      ))}
+
+      {/* Muzzle */}
+      <mesh position={[0, 1.82, 0.8]}>
+        <sphereGeometry args={[0.48, 32, 32]} />
+        <meshStandardMaterial color="#f0d7b7" roughness={0.95} />
+      </mesh>
+
+      {/* Nose */}
+      <mesh position={[0, 1.92, 1.2]}>
+        <sphereGeometry args={[0.19, 32, 32]} />
+        <meshStandardMaterial color="#593c39" roughness={0.45} />
+      </mesh>
+
+      {/* Eyes */}
+      {[-0.37, 0.37].map((x) => (
+        <group key={x} position={[x, 2.2, 0.82]}>
+          <mesh>
+            <sphereGeometry args={[0.085, 24, 24]} />
+            <meshStandardMaterial color="#21171a" />
+          </mesh>
+          <mesh position={[0.02, 0.03, 0.07]}>
+            <sphereGeometry args={[0.028, 16, 16]} />
+            <meshBasicMaterial color="white" />
+          </mesh>
+        </group>
+      ))}
+
+      {/* Cheeks */}
+      {[-0.62, 0.62].map((x) => (
+        <mesh key={x} position={[x, 1.75, 0.72]}>
+          <sphereGeometry args={[0.16, 24, 24]} />
+          <meshStandardMaterial
+            color="#e7a0a0"
+            transparent
+            opacity={0.7}
+          />
+        </mesh>
+      ))}
+
+      {/* Left arm */}
+      <mesh position={[-0.83, 1.2, 0.12]} rotation={[0, 0, 0.5]}>
+        <capsuleGeometry args={[0.21, 0.6, 8, 16]} />
+        <meshStandardMaterial color="#c58b5d" roughness={0.9} />
+      </mesh>
+
+      {/* RIGHT ARM + PAW + CAKE: ONE CONNECTED GROUP */}
+      <group
+        ref={servingArm}
+        position={[0.78, 1.18, 0.35]}
+        rotation={[0, 0, -0.22]}
+      >
+        {/* Upper arm */}
+        <mesh
+          position={[0.25, -0.02, 0.12]}
+          rotation={[0, 0, -0.65]}
+          castShadow
+        >
+          <capsuleGeometry args={[0.23, 0.72, 8, 16]} />
+          <meshStandardMaterial color="#c58b5d" roughness={0.9} />
+        </mesh>
+
+        {/* Paw */}
+        <mesh position={[0.65, -0.12, 0.34]} castShadow>
+          <sphereGeometry args={[0.3, 28, 28]} />
+          <meshStandardMaterial color="#c58b5d" roughness={0.9} />
+        </mesh>
+
+        {/* Actual cake piece held on top of the paw */}
+        <HeldCakePiece position={[0.85, 0.1, 0.7]} />
+      </group>
+    </group>
+  );
+}
+
+/* The cake is a child of the serving arm.
+   It moves and grows with the teddy, then with the extended hand. */
+function HeldCakePiece({
+  position,
+}: {
+  position: [number, number, number];
+}) {
+  return (
+    <group
+      position={position}
+      rotation={[0.05, -0.2, -0.08]}
+      scale={1.45}
+    >
+      {/* Sponge */}
+      <mesh castShadow>
+        <boxGeometry args={[1.2, 0.38, 0.95]} />
+        <meshStandardMaterial color="#c98569" roughness={0.55} />
+      </mesh>
+
+      {/* Cream layer */}
+      <mesh position={[0, 0.21, 0]}>
+        <boxGeometry args={[1.22, 0.12, 0.97]} />
+        <meshStandardMaterial color="#fff0df" roughness={0.4} />
+      </mesh>
+
+      {/* Frosting */}
+      <mesh position={[0, 0.34, 0]}>
+        <boxGeometry args={[1.25, 0.14, 1]} />
+        <meshStandardMaterial color="#f9dfd0" roughness={0.35} />
+      </mesh>
+
+      {/* Cherry */}
+      <mesh position={[0.1, 0.53, 0]}>
+        <sphereGeometry args={[0.18, 28, 28]} />
+        <meshStandardMaterial color="#bd536a" roughness={0.3} />
+      </mesh>
+
+      {/* Cream decoration */}
+      <mesh position={[-0.38, 0.45, 0.12]}>
+        <sphereGeometry args={[0.09, 20, 20]} />
+        <meshStandardMaterial color="#fff4e9" />
+      </mesh>
+    </group>
+  );
+}
+
+/* ================= FIREWORKS ================= */
+
+function FireworkParticles() {
+  const points = useMemo(() => {
+    const result: THREE.Vector3[] = [];
+
+    for (let burst = 0; burst < 7; burst++) {
+      const center = new THREE.Vector3(
+        (Math.random() - 0.5) * 9,
+        2 + Math.random() * 4,
+        -3 - Math.random() * 3
+      );
+
+      for (let i = 0; i < 45; i++) {
+        const direction = new THREE.Vector3(
+          Math.random() - 0.5,
+          Math.random() - 0.5,
+          Math.random() - 0.5
+        ).normalize();
+
+        result.push(
+          center.clone().add(direction.multiplyScalar(0.8 + Math.random() * 1.2))
+        );
+      }
+    }
+
+    return result;
+  }, []);
+
+  return (
+    <group>
+      {points.map((point, index) => (
+        <mesh key={index} position={point}>
+          <sphereGeometry args={[0.035, 8, 8]} />
+          <meshBasicMaterial
+            color={["#f5c6d5", "#f5d8a9", "#cbb8eb", "#fff0d5"][index % 4]}
+          />
+        </mesh>
+      ))}
+
+      <Sparkles
+        count={180}
+        scale={[12, 8, 8]}
+        size={4}
+        speed={1.4}
+        color="#f6c8d6"
+      />
+    </group>
   );
 }
