@@ -1,434 +1,404 @@
-
+import { useRef } from "react";
+import { Canvas, useFrame } from "@react-three/fiber";
+import { Float } from "@react-three/drei";
 import { motion } from "framer-motion";
-import { Heart, Sparkles, RotateCcw, Star } from "lucide-react";
+import * as THREE from "three";
+import "./Finale.css";
+import Crack from "../../Components/Crack";
 
 interface FinaleProps {
   name?: string;
-  message?: string;
-  onReplay?: () => void;
 }
 
-export default function Finale({
-  name = "Someone Special",
-  message = "May your life always be filled with happiness, laughter and beautiful memories. Keep shining, always.",
-  onReplay,
-}: FinaleProps) {
+/* =========================================================
+   Procedural articulated teddy
+   ========================================================= */
+
+interface TeddyProps {
+  fur: string;
+  muzzle: string;
+  nose: string;
+  side: "left" | "right";
+}
+
+function Teddy({ fur, muzzle, nose, side }: TeddyProps) {
+  const root = useRef<THREE.Group>(null);
+  const leftArm = useRef<THREE.Group>(null);
+  const rightArm = useRef<THREE.Group>(null);
+  const leftLeg = useRef<THREE.Group>(null);
+  const rightLeg = useRef<THREE.Group>(null);
+  const head = useRef<THREE.Group>(null);
+  const body = useRef<THREE.Mesh>(null);
+
+  const direction = side === "left" ? 1 : -1; // mirrors rotations
+  const sideSign = side === "left" ? -1 : 1; // world x sign
+
+  useFrame((state) => {
+    const t = state.clock.elapsedTime;
+
+    // Stage timings
+    const approach = THREE.MathUtils.smoothstep(t, 0.55, 2.55);
+    const hug = THREE.MathUtils.smoothstep(t, 2.35, 3.35);
+    const breathe = Math.sin(t * 2.4) * 0.015 * hug;
+
+    if (root.current) {
+      const startX = sideSign * 2.4;
+      const endX = sideSign * 0.68; // no body intersection
+
+      root.current.position.x = THREE.MathUtils.lerp(startX, endX, approach);
+      root.current.position.y =
+        Math.sin(t * 11) * 0.065 * (1 - hug) + breathe;
+
+      // Face each other: rotate inward around Y
+      const startFacing = sideSign * 0.08; // tiny angle while apart
+      const endFacing = sideSign * 0.5;    // angled toward each other during hug
+      root.current.rotation.y = THREE.MathUtils.lerp(
+        startFacing,
+        endFacing,
+        approach
+      );
+
+      // Slight lean toward partner during hug
+      root.current.rotation.z =
+        -sideSign * 0.06 * hug + Math.sin(t * 1.8) * 0.008 * hug;
+
+      // Gentle compress on impact
+      const squash = 1 - 0.03 * hug;
+      root.current.scale.set(1.28, 1.28 * squash, 1.28);
+    }
+
+    // ---- Arms ----
+    // Left arm pivot is at local x = -0.37
+    // Right arm pivot is at local x = +0.37
+    // We rotate both forward (+Z) and inward so they wrap.
+    if (leftArm.current) {
+      // left arm: extends -X from pivot
+      const idleZ = 0.28 * direction;
+      const hugZ = -0.35 * direction;
+      leftArm.current.rotation.z = THREE.MathUtils.lerp(idleZ, hugZ, hug);
+
+      const hugY = 0.95 * direction; // swing forward/inward
+      leftArm.current.rotation.y = THREE.MathUtils.lerp(0, hugY, hug);
+
+      const hugX = -0.35;
+      leftArm.current.rotation.x = THREE.MathUtils.lerp(0, hugX, hug);
+    }
+    if (rightArm.current) {
+      const idleZ = -0.28 * direction;
+      const hugZ = 0.35 * direction;
+      rightArm.current.rotation.z = THREE.MathUtils.lerp(idleZ, hugZ, hug);
+
+      const hugY = -0.95 * direction;
+      rightArm.current.rotation.y = THREE.MathUtils.lerp(0, hugY, hug);
+
+      const hugX = -0.35;
+      rightArm.current.rotation.x = THREE.MathUtils.lerp(0, hugX, hug);
+    }
+
+    // ---- Legs ----
+    const step = Math.sin(t * 11) * (1 - hug) * 0.42;
+    if (leftLeg.current) leftLeg.current.rotation.x = step;
+    if (rightLeg.current) rightLeg.current.rotation.x = -step;
+
+    // ---- Head ----
+    if (head.current) {
+      const tiltBase = sideSign * 0.02;
+      const tiltHug = -sideSign * 0.18; // tilt toward partner
+      head.current.rotation.z = THREE.MathUtils.lerp(tiltBase, tiltHug, hug);
+      // small nod
+      head.current.rotation.x = Math.sin(t * 2) * 0.02 * (1 - hug);
+    }
+  });
+
   return (
-    <section className="finale">
+    <group ref={root} scale={1.28}>
+      {/* Body */}
+      <mesh
+        ref={body}
+        position={[0, -0.43, 0]}
+        scale={[0.48, 0.59, 0.38]}
+        castShadow
+      >
+        <sphereGeometry args={[1, 40, 32]} />
+        <meshStandardMaterial color={fur} roughness={0.94} />
+      </mesh>
 
-      <div className="finale-glow" />
+      {/* Belly */}
+      <mesh position={[0, -0.48, 0.31]} scale={[0.31, 0.37, 0.095]}>
+        <sphereGeometry args={[1, 32, 28]} />
+        <meshStandardMaterial color={muzzle} roughness={0.98} />
+      </mesh>
 
-      {/* Stars */}
-      <div className="finale-stars">
-        {Array.from({ length: 50 }).map((_, i) => (
-          <span
-            key={i}
-            style={{
-              left: `${(i * 43) % 100}%`,
-              top: `${(i * 61) % 100}%`,
-              animationDelay: `${(i % 10) * 0.5}s`,
-            }}
-          />
+      {/* Head */}
+      <group ref={head} position={[0, 0.37, 0.03]}>
+        <mesh scale={[0.46, 0.43, 0.4]} castShadow>
+          <sphereGeometry args={[1, 40, 32]} />
+          <meshStandardMaterial color={fur} roughness={0.94} />
+        </mesh>
+
+        {[-1, 1].map((x) => (
+          <group key={x} position={[x * 0.34, 0.31, 0]}>
+            <mesh scale={[0.16, 0.17, 0.13]} castShadow>
+              <sphereGeometry args={[1, 28, 24]} />
+              <meshStandardMaterial color={fur} roughness={0.94} />
+            </mesh>
+            <mesh position={[0, 0, 0.095]} scale={[0.085, 0.095, 0.035]}>
+              <sphereGeometry args={[1, 20, 20]} />
+              <meshStandardMaterial color={muzzle} roughness={0.95} />
+            </mesh>
+          </group>
         ))}
-      </div>
 
-      {/* Fireworks */}
-      <div className="fireworks">
-        {Array.from({ length: 7 }).map((_, i) => (
-          <div
-            className="firework"
-            key={i}
+        <mesh position={[0, -0.11, 0.34]} scale={[0.23, 0.16, 0.13]}>
+          <sphereGeometry args={[1, 28, 24]} />
+          <meshStandardMaterial color={muzzle} roughness={0.96} />
+        </mesh>
+
+        <mesh position={[0, -0.045, 0.455]} scale={[0.064, 0.048, 0.035]}>
+          <sphereGeometry args={[1, 20, 20]} />
+          <meshStandardMaterial color={nose} roughness={0.45} />
+        </mesh>
+
+        {[-1, 1].map((x) => (
+          <mesh
+            key={x}
+            position={[x * 0.16, 0.055, 0.36]}
+            scale={[0.034, 0.043, 0.025]}
+          >
+            <sphereGeometry args={[1, 18, 18]} />
+            <meshStandardMaterial color="#261914" roughness={0.35} />
+          </mesh>
+        ))}
+
+        <mesh
+          position={[0, -0.17, 0.455]}
+          rotation={[0, 0, Math.PI]}
+          scale={[0.07, 0.018, 0.012]}
+        >
+          <torusGeometry args={[1, 0.18, 8, 20, Math.PI]} />
+          <meshStandardMaterial color="#704638" />
+        </mesh>
+      </group>
+
+      {/* Arms (pivot at shoulder) */}
+      <group ref={leftArm} position={[-0.37, -0.12, 0.08]}>
+        <mesh position={[-0.2, -0.035, 0.03]} scale={[0.26, 0.17, 0.19]} castShadow>
+          <sphereGeometry args={[1, 28, 24]} />
+          <meshStandardMaterial color={fur} roughness={0.94} />
+        </mesh>
+        <mesh position={[-0.37, -0.045, 0.045]} scale={[0.13, 0.13, 0.14]}>
+          <sphereGeometry args={[1, 24, 20]} />
+          <meshStandardMaterial color={muzzle} roughness={0.96} />
+        </mesh>
+      </group>
+
+      <group ref={rightArm} position={[0.37, -0.12, 0.08]}>
+        <mesh position={[0.2, -0.035, 0.03]} scale={[0.26, 0.17, 0.19]} castShadow>
+          <sphereGeometry args={[1, 28, 24]} />
+          <meshStandardMaterial color={fur} roughness={0.94} />
+        </mesh>
+        <mesh position={[0.37, -0.045, 0.045]} scale={[0.13, 0.13, 0.14]}>
+          <sphereGeometry args={[1, 24, 20]} />
+          <meshStandardMaterial color={muzzle} roughness={0.96} />
+        </mesh>
+      </group>
+
+      {/* Feet */}
+      <group ref={leftLeg} position={[-0.24, -0.84, 0.05]}>
+        <mesh scale={[0.24, 0.25, 0.31]} castShadow>
+          <sphereGeometry args={[1, 28, 24]} />
+          <meshStandardMaterial color={fur} roughness={0.94} />
+        </mesh>
+        <mesh position={[0, -0.035, 0.22]} scale={[0.14, 0.12, 0.045]}>
+          <sphereGeometry args={[1, 20, 20]} />
+          <meshStandardMaterial color={muzzle} roughness={0.95} />
+        </mesh>
+      </group>
+
+      <group ref={rightLeg} position={[0.24, -0.84, 0.05]}>
+        <mesh scale={[0.24, 0.25, 0.31]} castShadow>
+          <sphereGeometry args={[1, 28, 24]} />
+          <meshStandardMaterial color={fur} roughness={0.94} />
+        </mesh>
+        <mesh position={[0, -0.035, 0.22]} scale={[0.14, 0.12, 0.045]}>
+          <sphereGeometry args={[1, 20, 20]} />
+          <meshStandardMaterial color={muzzle} roughness={0.95} />
+        </mesh>
+      </group>
+    </group>
+  );
+}
+
+/* =========================================================
+   Hug scene — subtle squeeze after hug completes
+   ========================================================= */
+
+function HugScene() {
+  const scene = useRef<THREE.Group>(null);
+
+  useFrame((state) => {
+    if (!scene.current) return;
+    const t = state.clock.elapsedTime;
+    const hug = THREE.MathUtils.smoothstep(t, 2.35, 3.35);
+
+    scene.current.scale.set(
+      1 + Math.sin(t * 3.2) * 0.018 * hug,
+      1 + Math.sin(t * 3.2) * 0.012 * hug,
+      1
+    );
+  });
+
+  return (
+    <group ref={scene}>
+      <Teddy
+        fur="#f4eee5"
+        muzzle="#fff9f1"
+        nose="#33251f"
+        side="left"
+      />
+      <Teddy
+        fur="#a96e49"
+        muzzle="#d7a17b"
+        nose="#38231c"
+        side="right"
+      />
+    </group>
+  );
+}
+
+function TeddyCanvas() {
+  return (
+    <Canvas
+      shadows
+      dpr={[1, 2]}
+      gl={{ antialias: true, alpha: true }}
+      camera={{ position: [0, 0.15, 7.3], fov: 38 }}
+    >
+      <ambientLight intensity={1.35} />
+      <directionalLight position={[-3, 6, 5]} intensity={2.2} castShadow />
+      <pointLight position={[0, 1, 4]} intensity={1.1} color="#ffd0d8" />
+      <Float speed={0.65} rotationIntensity={0.012} floatIntensity={0.025}>
+        <HugScene />
+      </Float>
+    </Canvas>
+  );
+}
+
+/* =========================================================
+   Finale page
+   ========================================================= */
+
+export default function Finale({ name }: FinaleProps) {
+  const personName =
+    name ||
+    new URLSearchParams(window.location.search).get("name") ||
+    "you";
+
+  return (
+    <main className="finale-page">
+      <div className="finale-glow" />
+      <div className="finale-grain" />
+
+      {/* Crack — same CRACK_PATHS as the heart on the Letter page.
+          Visible initially, shrinks from huge → normal, fades after hug. */}
+      <motion.div
+        className="final-crack-layer"
+        initial={{ opacity: 1, scale: 11 }}
+        animate={{
+          opacity: [1, 1, 1, 0],
+          scale: [11, 1, 1, 1],
+        }}
+        transition={{
+          duration: 5.2,
+          times: [0, 0.42, 0.72, 1],
+          ease: "easeInOut",
+        }}
+      >
+        <Crack className="final-crack-svg" stroke="#3d0813" />
+      </motion.div>
+
+      <motion.header
+        className="finale-heading"
+        initial={{ opacity: 0, y: 18 }}
+        animate={{ opacity: 1, y: 0 }}
+        transition={{ duration: 0.8, delay: 0.25 }}
+      >
+        <span>✦ &nbsp; A LITTLE SURPRISE FOR YOU &nbsp; ✦</span>
+        <h1>
+          Sending you a <em>big hug.</em>
+        </h1>
+        <p>Because sometimes, a hug says everything.</p>
+      </motion.header>
+
+      <section className="hug-stage">
+        <motion.div
+          className="teddy-label left-label"
+          initial={{ opacity: 0, x: -25 }}
+          animate={{ opacity: 1, x: 0 }}
+          transition={{ delay: 0.4, duration: 0.7 }}
+        >
+          ME
+        </motion.div>
+
+        <motion.div
+          className="teddy-label right-label"
+          initial={{ opacity: 0, x: 25 }}
+          animate={{ opacity: 1, x: 0 }}
+          transition={{ delay: 0.4, duration: 0.7 }}
+        >
+          YOU
+        </motion.div>
+
+        <motion.div
+          className="teddy-canvas"
+          initial={{ opacity: 0, scale: 0.88 }}
+          animate={{ opacity: 1, scale: 1 }}
+          transition={{ duration: 1, delay: 0.35 }}
+        >
+          <TeddyCanvas />
+        </motion.div>
+
+        <motion.div
+          className="hug-caption"
+          initial={{ opacity: 0, y: 10 }}
+          animate={{ opacity: 1, y: 0 }}
+          transition={{ delay: 3.4, duration: 0.8 }}
+        >
+          ♡ &nbsp; A hug, right from here to there. &nbsp; ♡
+        </motion.div>
+      </section>
+
+      <motion.div
+        className="final-wishes"
+        initial={{ opacity: 0, y: 20 }}
+        animate={{ opacity: 1, y: 0 }}
+        transition={{ delay: 0.85, duration: 0.9 }}
+      >
+        <div className="wish-sparkle">✦ ✧ ✦</div>
+        <h2>Lots of wishes, {personName}!</h2>
+        <h3>Happy Birthday!</h3>
+        <p>
+          May your days be filled with laughter, your heart with happiness,
+          and your life with beautiful little surprises.
+        </p>
+        <div className="wish-bottom">
+          A VIRTUAL HUG, WITH LOTS OF LOVE ♡
+        </div>
+      </motion.div>
+
+      <div className="finale-confetti" aria-hidden="true">
+        {Array.from({ length: 28 }).map((_, index) => (
+          <span
+            key={index}
             style={{
-              left: `${12 + ((i * 13) % 78)}%`,
-              top: `${15 + ((i * 17) % 45)}%`,
-              animationDelay: `${i * 0.8}s`,
+              left: `${(index * 37) % 100}%`,
+              animationDelay: `${(index % 8) * 0.35}s`,
             }}
           >
-            {Array.from({ length: 12 }).map((_, j) => (
-              <span
-                key={j}
-                style={{
-                  transform: `rotate(${j * 30}deg)`,
-                }}
-              />
-            ))}
-          </div>
+            {index % 3 === 0 ? "♥" : index % 3 === 1 ? "✦" : "·"}
+          </span>
         ))}
       </div>
-
-      <div className="finale-content">
-
-        <motion.div
-          className="finale-icon"
-          initial={{ opacity: 0, scale: 0 }}
-          whileInView={{ opacity: 1, scale: 1 }}
-          viewport={{ once: true }}
-          transition={{ duration: 1 }}
-        >
-          <Star size={32} fill="#d9b66f" strokeWidth={1} />
-        </motion.div>
-
-        <motion.p
-          className="finale-eyebrow"
-          initial={{ opacity: 0, y: 20 }}
-          whileInView={{ opacity: 1, y: 0 }}
-          viewport={{ once: true }}
-          transition={{ delay: 0.4 }}
-        >
-          AND BEFORE YOU GO...
-        </motion.p>
-
-        <motion.h1
-          initial={{ opacity: 0, y: 35, filter: "blur(12px)" }}
-          whileInView={{ opacity: 1, y: 0, filter: "blur(0px)" }}
-          viewport={{ once: true }}
-          transition={{ delay: 0.8, duration: 1.3 }}
-        >
-          Keep Shining,
-          <br />
-          <span>{name}.</span>
-        </motion.h1>
-
-        <motion.div
-          className="finale-divider"
-          initial={{ width: 0 }}
-          whileInView={{ width: 100 }}
-          viewport={{ once: true }}
-          transition={{ delay: 1.5, duration: 1 }}
-        />
-
-        <motion.p
-          className="finale-message"
-          initial={{ opacity: 0, y: 20 }}
-          whileInView={{ opacity: 1, y: 0 }}
-          viewport={{ once: true }}
-          transition={{ delay: 1.8, duration: 1 }}
-        >
-          {message}
-        </motion.p>
-
-        <motion.div
-          className="finale-heart"
-          initial={{ opacity: 0, scale: 0 }}
-          whileInView={{ opacity: 1, scale: 1 }}
-          viewport={{ once: true }}
-          transition={{ delay: 2.4, duration: 0.8 }}
-        >
-          <Heart fill="#d9b66f" color="#d9b66f" size={25} />
-        </motion.div>
-
-        <motion.p
-          className="finale-closing"
-          initial={{ opacity: 0 }}
-          whileInView={{ opacity: 1 }}
-          viewport={{ once: true }}
-          transition={{ delay: 2.8 }}
-        >
-          THIS IS YOUR DAY. MAKE IT COUNT.
-        </motion.p>
-
-        <motion.button
-          className="finale-replay"
-          initial={{ opacity: 0, y: 15 }}
-          whileInView={{ opacity: 1, y: 0 }}
-          viewport={{ once: true }}
-          transition={{ delay: 3.2 }}
-          onClick={onReplay}
-        >
-          <RotateCcw size={15} />
-          Relive the Magic
-        </motion.button>
-
-        <motion.div
-          className="finale-thankyou"
-          initial={{ opacity: 0 }}
-          whileInView={{ opacity: 1 }}
-          viewport={{ once: true }}
-          transition={{ delay: 3.7 }}
-        >
-          <Sparkles size={13} />
-          MADE WITH LOVE, JUST FOR YOU
-          <Sparkles size={13} />
-        </motion.div>
-
-      </div>
-
-      <div className="finale-bottom">
-        UNTIL THE NEXT BEAUTIFUL MEMORY
-      </div>
-
-      <style>{`
-        .finale {
-          position: relative;
-          min-height: 100svh;
-          width: 100%;
-          padding: 70px 20px;
-          display: flex;
-          justify-content: center;
-          align-items: center;
-          overflow: hidden;
-          isolation: isolate;
-          background: #080812;
-          color: white;
-          font-family: Georgia, serif;
-        }
-
-        .finale-glow {
-          position: absolute;
-          z-index: -2;
-          width: 700px;
-          height: 700px;
-          border-radius: 50%;
-          background: radial-gradient(
-            circle,
-            rgba(119, 76, 178, 0.22),
-            rgba(217, 182, 111, 0.08) 40%,
-            transparent 70%
-          );
-          animation: finaleGlow 6s ease-in-out infinite;
-        }
-
-        .finale-stars {
-          position: absolute;
-          inset: 0;
-          pointer-events: none;
-        }
-
-        .finale-stars span {
-          position: absolute;
-          width: 2px;
-          height: 2px;
-          background: #fff1c5;
-          border-radius: 50%;
-          animation: finaleTwinkle 4s ease-in-out infinite;
-        }
-
-        .finale-content {
-          position: relative;
-          z-index: 3;
-          max-width: 850px;
-          width: 100%;
-          text-align: center;
-        }
-
-        .finale-icon {
-          color: #d9b66f;
-          margin-bottom: 25px;
-        }
-
-        .finale-eyebrow {
-          color: #d9b66f;
-          font: 9px Arial, sans-serif;
-          letter-spacing: 5px;
-        }
-
-        .finale h1 {
-          margin: 30px 0;
-          font-size: clamp(48px, 8vw, 95px);
-          font-weight: 400;
-          line-height: 1.15;
-          letter-spacing: -3px;
-          color: #f8f2ff;
-        }
-
-        .finale h1 span {
-          font-style: italic;
-          background: linear-gradient(
-            100deg,
-            #d9b66f,
-            #fff0c5,
-            #b99be9
-          );
-          background-clip: text;
-          -webkit-background-clip: text;
-          color: transparent;
-        }
-
-        .finale-divider {
-          height: 1px;
-          margin: 0 auto 30px;
-          background: linear-gradient(
-            90deg,
-            transparent,
-            #d9b66f,
-            transparent
-          );
-        }
-
-        .finale-message {
-          max-width: 450px;
-          margin: auto;
-          color: #b2a9c5;
-          font: 13px/2 Arial, sans-serif;
-          letter-spacing: 0.4px;
-        }
-
-        .finale-heart {
-          margin-top: 35px;
-          animation: heartBeat 2s ease-in-out infinite;
-        }
-
-        .finale-closing {
-          margin-top: 20px;
-          color: #d9b66f;
-          font: 9px Arial, sans-serif;
-          letter-spacing: 4px;
-        }
-
-        .finale-replay {
-          display: flex;
-          align-items: center;
-          justify-content: center;
-          gap: 12px;
-          margin: 40px auto 25px;
-          padding: 15px 23px;
-          background: rgba(217,182,111,0.07);
-          border: 1px solid rgba(217,182,111,0.5);
-          color: #efd79f;
-          font: 10px Arial, sans-serif;
-          letter-spacing: 2px;
-          text-transform: uppercase;
-          cursor: pointer;
-          transition: 0.3s ease;
-        }
-
-        .finale-replay:hover {
-          background: #d9b66f;
-          color: #080812;
-          transform: translateY(-3px);
-        }
-
-        .finale-thankyou {
-          display: flex;
-          justify-content: center;
-          align-items: center;
-          gap: 12px;
-          color: #81768f;
-          font: 8px Arial, sans-serif;
-          letter-spacing: 3px;
-        }
-
-        .finale-bottom {
-          position: absolute;
-          bottom: 22px;
-          color: #716981;
-          font: 8px Arial, sans-serif;
-          letter-spacing: 3px;
-          text-align: center;
-        }
-
-        /* Fireworks */
-
-        .fireworks {
-          position: absolute;
-          inset: 0;
-          pointer-events: none;
-          z-index: 1;
-        }
-
-        .firework {
-          position: absolute;
-          width: 5px;
-          height: 5px;
-          animation: fireworkBurst 3.5s ease-out infinite;
-        }
-
-        .firework span {
-          position: absolute;
-          left: 0;
-          top: 0;
-          width: 3px;
-          height: 3px;
-          border-radius: 50%;
-          background: #f5d58c;
-          box-shadow: 0 0 8px #d9b66f;
-          transform-origin: 0 0;
-          animation: fireworkParticle 3.5s ease-out infinite;
-        }
-
-        .firework span:nth-child(3n) {
-          background: #b99be9;
-          box-shadow: 0 0 8px #b99be9;
-        }
-
-        .firework span:nth-child(3n + 1) {
-          background: #fff0c5;
-        }
-
-        @keyframes fireworkBurst {
-          0%, 100% { opacity: 0; }
-          10% { opacity: 1; }
-          45% { opacity: 0; }
-        }
-
-        @keyframes fireworkParticle {
-          0% {
-            transform: rotate(var(--rotation, 0deg)) translateY(0);
-            opacity: 1;
-          }
-          45% {
-            transform: translateY(-75px);
-            opacity: 0;
-          }
-          100% { opacity: 0; }
-        }
-
-        @keyframes finaleGlow {
-          0%, 100% { transform: scale(0.9); opacity: 0.6; }
-          50% { transform: scale(1.15); opacity: 1; }
-        }
-
-        @keyframes finaleTwinkle {
-          0%, 100% { opacity: 0.2; }
-          50% { opacity: 0.9; }
-        }
-
-        @keyframes heartBeat {
-          0%, 100% { transform: scale(1); }
-          50% { transform: scale(1.15); }
-        }
-
-        @media(max-width: 600px) {
-          .finale h1 {
-            font-size: 48px;
-            letter-spacing: -2px;
-          }
-
-          .finale-eyebrow {
-            font-size: 8px;
-            letter-spacing: 3px;
-          }
-
-          .finale-message {
-            font-size: 11px;
-          }
-
-          .finale-closing {
-            font-size: 8px;
-            letter-spacing: 2px;
-          }
-
-          .finale-thankyou {
-            font-size: 7px;
-            letter-spacing: 2px;
-            gap: 7px;
-          }
-
-          .finale-bottom {
-            font-size: 7px;
-          }
-        }
-
-        @media(prefers-reduced-motion: reduce) {
-          .finale *,
-          .finale *::before,
-          .finale *::after {
-            animation: none !important;
-            transition: none !important;
-          }
-        }
-      `}</style>
-
-    </section>
+    </main>
   );
 }

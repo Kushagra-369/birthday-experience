@@ -8,10 +8,11 @@ import Intro from "./Components/Intro/Intro";
 import Reveal from "./Components/Reveal/Reveal";
 import End from "./Components/End/End";
 import Celebration from "./Components/Celebration/Celebration";
-
+import Letter from "./Components/Letter/Letter";
+import Finale from "./Components/Finale/Finale";
 type PartName = "head" | "ear" | "belly" | "hand" | "foot";
 
-type Page = "intro" | "reveal" | "end" | "celebration" | "memories" | "letter";
+type Page = "intro" | "reveal" | "end" | "celebration" | "memories" | "letter" | "finale";
 
 const dialogues: Record<PartName, string[]> = {
   head: ["Hey! Don't mess up my hair! 😤", "Aww, that tickles! 🥰"],
@@ -195,6 +196,19 @@ export default function App() {
         onContinue={() => setPage("letter")}
       />
     );
+  }
+
+  if (page === "letter") {
+    return (
+      <Letter
+        name={birthdayName}
+        onContinue={() => setPage("finale")}
+      />
+    );
+  }
+
+  if (page === "finale") {
+    return <Finale name={birthdayName} />;
   }
 
   // INTRO PAGE
