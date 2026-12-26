@@ -269,7 +269,7 @@ function TeddyCanvas() {
    LETTER PAGE
    ========================================================= */
 
-export default function Letter({ name }: LetterProps) {
+export default function Letter({ name, onContinue }: LetterProps) {
   const birthdayName = getBirthdayName(name);
   const message = getLetterMessage(birthdayName);
 
@@ -721,7 +721,10 @@ export default function Letter({ name }: LetterProps) {
           {/* The same heart grows from its spot on the letter until it fills the screen */}
           <motion.div
             className="giant-heart"
-            style={giantHeartStyle ?? undefined}
+            style={{
+              ...(giantHeartStyle ?? {}),
+              pointerEvents: "none",
+            }}
             initial={{ x: 0, y: 0, scale: 1 }}
             animate={giantHeartAnim}
             transition={{ duration: 1.3, ease: [0.18, 0.75, 0.25, 1] }}
@@ -733,7 +736,10 @@ export default function Letter({ name }: LetterProps) {
           {crackAnim && (
             <motion.div
               className="crack-overlay"
-              style={crackStyle ?? undefined}
+              style={{
+                ...(crackStyle ?? {}),
+                pointerEvents: "none",
+              }}
               initial={{ x: 0, y: 0, scale: 1, opacity: 1 }}
               animate={{
                 x: crackAnim.x,
@@ -754,7 +760,14 @@ export default function Letter({ name }: LetterProps) {
 
           {/* Teddy scene */}
           {stage === "scene" && (
-            <div className="fin-content">
+            <div
+              className="fin-content"
+              style={{
+                position: "relative",
+                zIndex: 100,
+                pointerEvents: "none",
+              }}
+            >
               <motion.header
                 className="fin-heading"
                 initial={{ opacity: 0, y: 16 }}
@@ -793,6 +806,28 @@ export default function Letter({ name }: LetterProps) {
                   A VIRTUAL HUG, WITH LOTS OF LOVE ♡
                 </div>
               </motion.div>
+
+              <AnimatePresence>
+                {hugDone && (
+                  <motion.button
+                    type="button"
+                    className="wish-next-button"
+                    style={{
+                      position: "relative",
+                      zIndex: 9999,
+                      pointerEvents: "auto",
+                      cursor: "pointer",
+                    }}
+                    initial={{ opacity: 0, y: 25, scale: 0.9 }}
+                    animate={{ opacity: 1, y: 0, scale: 1 }}
+                    transition={{ duration: 0.8 }}
+                    onClick={onContinue}
+                  >
+                    Make a Wish
+                    <span>✦</span>
+                  </motion.button>
+                )}
+              </AnimatePresence>
             </div>
           )}
         </div>

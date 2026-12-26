@@ -1,0 +1,119 @@
+.birthday-countdown {
+  position: fixed;
+  top: 18px;
+  right: 20px;
+  z-index: 9999;
+
+  padding: 12px 17px;
+  min-width: 220px;
+
+  color: #fff1e8;
+  background: rgba(35, 20, 30, 0.72);
+  border: 1px solid rgba(255, 210, 220, 0.25);
+  border-radius: 14px;
+
+  backdrop-filter: blur(14px);
+  -webkit-backdrop-filter: blur(14px);
+
+  box-shadow: 0 8px 30px rgba(0, 0, 0, 0.22);
+
+  font-family: "Cormorant Garamond", Georgia, serif;
+  text-align: center;
+  pointer-events: none;
+}
+
+.countdown-heading {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 7px;
+
+  margin-bottom: 9px;
+
+  font-family: sans-serif;
+  font-size: 8px;
+  letter-spacing: 2px;
+  color: #f5c3d0;
+  white-space: nowrap;
+}
+
+.countdown-dot {
+  width: 5px;
+  height: 5px;
+  border-radius: 50%;
+  background: #ff8ba8;
+  box-shadow: 0 0 9px #ff8ba8;
+  animation: countdownPulse 1.5s infinite;
+}
+
+.countdown-timer {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 9px;
+}
+
+.countdown-unit {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  min-width: 30px;
+}
+
+.countdown-unit strong {
+  font-size: 23px;
+  font-weight: 500;
+  line-height: 1;
+  color: #fff4eb;
+  font-variant-numeric: tabular-nums;
+}
+
+.countdown-unit span {
+  margin-top: 5px;
+  font-family: sans-serif;
+  font-size: 8px;
+  letter-spacing: 1px;
+  color: #d9b8c3;
+  text-transform: uppercase;
+}
+
+.countdown-separator {
+  margin-top: -10px;
+  font-size: 19px;
+  color: #e7a5b8;
+}
+
+.birthday-today {
+  font-size: 22px;
+  font-style: italic;
+  color: #ffc2d1;
+}
+
+@keyframes countdownPulse {
+  50% {
+    opacity: 0.35;
+    transform: scale(0.8);
+  }
+}
+
+@media (max-width: 600px) {
+  .birthday-countdown {
+    top: 10px;
+    right: 10px;
+    min-width: 190px;
+    padding: 9px 12px;
+  }
+
+  .countdown-unit strong {
+    font-size: 19px;
+  }
+
+  .countdown-timer {
+    gap: 6px;
+  }
+
+  .countdown-heading {
+    font-size: 7px;
+    letter-spacing: 1.5px;
+  }
+}

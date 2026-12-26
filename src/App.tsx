@@ -10,6 +10,7 @@ import End from "./Components/End/End";
 import Celebration from "./Components/Celebration/Celebration";
 import Letter from "./Components/Letter/Letter";
 import Finale from "./Components/Finale/Finale";
+import BirthdayCountdown from "./Components/BirthdayCountdown/BirthdayCountdown";
 type PartName = "head" | "ear" | "belly" | "hand" | "foot";
 
 type Page = "intro" | "reveal" | "end" | "celebration" | "memories" | "letter" | "finale";
@@ -22,6 +23,22 @@ const dialogues: Record<PartName, string[]> = {
   foot: ["HEY! My little feet! 😭", "Stop that! Hahaha!"],
 };
 
+import type { ReactNode } from "react";
+
+function BirthdayPage({
+  name,
+  children,
+}: {
+  name: string;
+  children: ReactNode;
+}) {
+  return (
+    <>
+      <BirthdayCountdown name={name} />
+      {children}
+    </>
+  );
+}
 export default function App() {
   const [page, setPage] = useState<Page>("intro");
   const [dialogue, setDialogue] = useState("");
@@ -170,187 +187,208 @@ export default function App() {
 
   // END PAGE
   if (page === "end") {
-    return <End onBack={handleBack} />;
+    return (
+      <BirthdayPage name={birthdayName}>
+        <End onBack={handleBack} />
+      </BirthdayPage>
+    );
   }
 
   // REVEAL PAGE
   if (page === "reveal") {
-    return <Reveal />;
+    return (
+      <BirthdayPage name={birthdayName}>
+        <Reveal />
+      </BirthdayPage>
+    );
   }
 
   // CELEBRATION PAGE
   if (page === "celebration") {
     return (
-      <Celebration
-        name={birthdayName}
-        onContinue={handleCelebrationContinue}
-      />
+      <BirthdayPage name={birthdayName}>
+        <Celebration
+          name={birthdayName}
+          onContinue={handleCelebrationContinue}
+        />
+      </BirthdayPage>
     );
   }
-
   // MEMORIES PAGE
   if (page === "memories") {
     return (
-      <Memories
-        name={birthdayName}
-        onContinue={() => setPage("letter")}
-      />
+      <BirthdayPage name={birthdayName}>
+        <Memories
+          name={birthdayName}
+          onContinue={() => setPage("letter")}
+        />
+      </BirthdayPage>
     );
   }
 
   if (page === "letter") {
     return (
-      <Letter
-        name={birthdayName}
-        onContinue={() => setPage("finale")}
-      />
+      <BirthdayPage name={birthdayName}>
+        <Letter
+          name={birthdayName}
+          onContinue={() => setPage("finale")}
+        />
+      </BirthdayPage>
     );
   }
 
   if (page === "finale") {
-    return <Finale name={birthdayName} />;
+    return (
+      <BirthdayPage name={birthdayName}>
+        <Finale name={birthdayName} />
+      </BirthdayPage>
+    );
   }
 
   // INTRO PAGE
   return (
-    <main
-      style={{
-        width: "100%",
-        height: "100svh",
-        position: "relative",
-        overflow: "hidden",
-        background: "#101B30",
-      }}
-    >
-      <Canvas
-        camera={{ position: [0, 0, 8], fov: 45 }}
-        dpr={[1, 1.75]}
-        gl={{ antialias: true, alpha: false }}
+    <BirthdayPage name={birthdayName}>
+
+      <main
+        style={{
+          width: "100%",
+          height: "100svh",
+          position: "relative",
+          overflow: "hidden",
+          background: "#101B30",
+        }}
       >
-        <color attach="background" args={["#101B30"]} />
-
-        <ambientLight intensity={1.5} />
-        <directionalLight position={[4, 5, 6]} intensity={2} />
-
-        <pointLight
-          position={[-4, 2, 3]}
-          color="#65DDE0"
-          intensity={30}
-        />
-
-        <pointLight
-          position={[4, -2, 2]}
-          color="#FF719A"
-          intensity={25}
-        />
-
-        <pointLight
-          position={[0, 4, 2]}
-          color="#FFE477"
-          intensity={15}
-        />
-
-        <Stars
-          radius={70}
-          depth={45}
-          count={2500}
-          factor={4}
-          saturation={0.7}
-          fade
-          speed={0.5}
-        />
-
-        <Intro
-          onStart={handleStart}
-          onEnd={handleEnd}
-          onPartClick={handlePartClick}
-          isTalking={isTalking}
-          heartExpanding={heartExpanding}
-        />
-
-        <OrbitControls
-          ref={controlsRef}
-          makeDefault
-          enablePan={false}
-          enableZoom={!heartExpanding}
-          enableRotate={!heartExpanding}
-          enableDamping
-          dampingFactor={0.08}
-          minDistance={5}
-          maxDistance={11}
-          minPolarAngle={Math.PI / 3}
-          maxPolarAngle={(Math.PI * 2) / 3}
-          rotateSpeed={0.8}
-          zoomSpeed={0.8}
-        />
-      </Canvas>
-
-      {dialogue && !heartExpanding && (
-        <div
-          style={{
-            position: "absolute",
-            top: "8%",
-            left: "50%",
-            transform: "translateX(-50%)",
-            width: "max-content",
-            maxWidth: "85%",
-            padding: "15px 24px",
-            borderRadius: "24px",
-            background: "#FFF0F3",
-            color: "#9B365A",
-            fontSize: "clamp(14px, 2vw, 19px)",
-            fontWeight: 700,
-            textAlign: "center",
-            boxShadow: "0 8px 35px rgba(255, 80, 130, 0.25)",
-            zIndex: 5,
-            pointerEvents: "none",
-          }}
+        <Canvas
+          camera={{ position: [0, 0, 8], fov: 45 }}
+          dpr={[1, 1.75]}
+          gl={{ antialias: true, alpha: false }}
         >
-          {dialogue}
-        </div>
-      )}
+          <color attach="background" args={["#101B30"]} />
 
-      {!heartExpanding && (
-        <div
-          style={{
-            position: "absolute",
-            bottom: "26px",
-            width: "100%",
-            textAlign: "center",
-            color: "#DCE7F5",
-            fontSize: "12px",
-            letterSpacing: "2px",
-            fontFamily: "sans-serif",
-            pointerEvents: "none",
-          }}
-        >
-          TOUCH THE TEDDY • ROTATE TO FIND THE SECRET
-        </div>
-      )}
+          <ambientLight intensity={1.5} />
+          <directionalLight position={[4, 5, 6]} intensity={2} />
 
-      {heartExpanding && (
-        <div
-          style={{
-            position: "absolute",
-            inset: 0,
-            background: "#FF174F",
-            opacity: 0,
-            animation: "heartFade 1.5s ease-in forwards",
-            pointerEvents: "none",
-            zIndex: 10,
-          }}
-        />
-      )}
+          <pointLight
+            position={[-4, 2, 3]}
+            color="#65DDE0"
+            intensity={30}
+          />
 
-      <style>
-        {`
+          <pointLight
+            position={[4, -2, 2]}
+            color="#FF719A"
+            intensity={25}
+          />
+
+          <pointLight
+            position={[0, 4, 2]}
+            color="#FFE477"
+            intensity={15}
+          />
+
+          <Stars
+            radius={70}
+            depth={45}
+            count={2500}
+            factor={4}
+            saturation={0.7}
+            fade
+            speed={0.5}
+          />
+
+          <Intro
+            onStart={handleStart}
+            onEnd={handleEnd}
+            onPartClick={handlePartClick}
+            isTalking={isTalking}
+            heartExpanding={heartExpanding}
+          />
+
+          <OrbitControls
+            ref={controlsRef}
+            makeDefault
+            enablePan={false}
+            enableZoom={!heartExpanding}
+            enableRotate={!heartExpanding}
+            enableDamping
+            dampingFactor={0.08}
+            minDistance={5}
+            maxDistance={11}
+            minPolarAngle={Math.PI / 3}
+            maxPolarAngle={(Math.PI * 2) / 3}
+            rotateSpeed={0.8}
+            zoomSpeed={0.8}
+          />
+        </Canvas>
+
+        {dialogue && !heartExpanding && (
+          <div
+            style={{
+              position: "absolute",
+              top: "8%",
+              left: "50%",
+              transform: "translateX(-50%)",
+              width: "max-content",
+              maxWidth: "85%",
+              padding: "15px 24px",
+              borderRadius: "24px",
+              background: "#FFF0F3",
+              color: "#9B365A",
+              fontSize: "clamp(14px, 2vw, 19px)",
+              fontWeight: 700,
+              textAlign: "center",
+              boxShadow: "0 8px 35px rgba(255, 80, 130, 0.25)",
+              zIndex: 5,
+              pointerEvents: "none",
+            }}
+          >
+            {dialogue}
+          </div>
+        )}
+
+        {!heartExpanding && (
+          <div
+            style={{
+              position: "absolute",
+              bottom: "26px",
+              width: "100%",
+              textAlign: "center",
+              color: "#DCE7F5",
+              fontSize: "12px",
+              letterSpacing: "2px",
+              fontFamily: "sans-serif",
+              pointerEvents: "none",
+            }}
+          >
+            TOUCH THE TEDDY • ROTATE TO FIND THE SECRET
+          </div>
+        )}
+
+        {heartExpanding && (
+          <div
+            style={{
+              position: "absolute",
+              inset: 0,
+              background: "#FF174F",
+              opacity: 0,
+              animation: "heartFade 1.5s ease-in forwards",
+              pointerEvents: "none",
+              zIndex: 10,
+            }}
+          />
+        )}
+
+        <style>
+          {`
           @keyframes heartFade {
             0% { opacity: 0; }
             45% { opacity: 0.35; }
             100% { opacity: 1; }
           }
         `}
-      </style>
-    </main>
+        </style>
+      </main>
+    </BirthdayPage>
+
   );
 }

@@ -123,6 +123,7 @@ const people: PersonMemory[] = [
       "https://res.cloudinary.com/dzrvibnxs/image/upload/v1798230723/Screenshot_From_2026-12-26_02-01-49_fdeobb.png",
       "https://res.cloudinary.com/dzrvibnxs/image/upload/v1798230739/Screenshot_From_2026-12-26_02-02-13_ur30x5.png",
       "https://res.cloudinary.com/dzrvibnxs/image/upload/v1798230762/Screenshot_From_2026-12-26_02-02-33_dgupjs.png",
+      "https://res.cloudinary.com/dzrvibnxs/image/upload/v1798276886/Screenshot_From_2026-12-26_14-50-48_mucdic.png",
     ],
   },
   {
