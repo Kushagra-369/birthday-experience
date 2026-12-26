@@ -40,7 +40,7 @@ const birthdayMessages: Record<string, BirthdayPerson> = {
   "cherag gupta": {
     name: "Cherag",
     message:
-      "How are you bro, I hope everything's fine, You know, whenever i say, mere dost bohot achhe hain, kitna pareshan krlu, bolte hain maarenge prr kabhi nhi maara, itn pyaar krte hain, i alwys remember you, Miss you bhai, Happy Bday",
+      "How are you bro, I hope everything's fine, You know, whenever i say, mere dost bohot achhe hain, kitna pareshan krlu, bolte hain maarenge prr kabhi nhi maara, itna pyaar krte hain, i alwys remember you, Miss you bhai, Happy Bday",
     sign: "Someone worth spending emotion with ♡",
   },
 
