@@ -12,78 +12,78 @@ const birthdayMessages: Record<string, BirthdayPerson> = {
   "urvish khanchi": {
     name: "Urvish",
     message:
-      "Some people make ordinary days feel a little more special. Keep being your wonderful, unpredictable self. May life bring you endless reasons to smile, laugh and dream bigger.",
-    sign: "A little wish, just for you ♡",
+      "You are best bro, you were , you are and you'll always be my best friend, no matter how less we talk, no matter how far we are, you'll always be my favourite person, always on number 1, love you bhai, Be happy",
+    sign: "A great person ♡",
   },
 
   "raghav gupta": {
     name: "Raghav",
     message:
-      "Here's a little reminder that you deserve all the happiness this world has to offer. Keep laughing, keep growing, and never lose that spark that makes you YOU.",
-    sign: "Sending you the warmest wishes ♡",
+      "Happy bday bruh, tu bhut pyaara hai yrr, really grateful for always talking to me, and listening to my nonsese, I know you don't show much, but likwise miss me a lot, I hope somehow, we meet soon and be together once more, love you",
+    sign: " My Cutest friend ♡",
   },
 
   "prananjay aggarwal": {
     name: "Prananjay",
     message:
-      "May your next chapter be full of unexpected adventures, beautiful memories and achievements you once only imagined. Never stop being curious about life.",
-    sign: "A little birthday magic for you ♡",
+      "Kaisa hai bhai, We don't talk much, but i really miss you a lot, the fun, the worry , the friendship, I hope us to be together once more, and i really hope i get a friend like you in all my lives, happy bday, always stay happy",
+    sign: "My most pookie friend ♡",
   },
 
   "vinay dhiman": {
     name: "Vinay Dhiman",
     message:
-      "Life is a collection of little moments. Hope this year gives you plenty of moments worth remembering, people worth keeping and dreams worth chasing.",
-    sign: "With lots of good wishes ♡",
+      "Love you bro, tu awesome hai yrr, the way you talk to me i never felt alone, or being without you, really thnku for many times just listening to me even at 3 am,, and you know what you are the only one jiske saath itni harami baaten krrta hu, even about nudes and, well well, I hope you always shine and do great in life, happy Bday ",
+    sign: "Someone really smart ♡",
   },
 
   "cherag gupta": {
     name: "Cherag",
     message:
-      "May your days be colourful, your plans work out in the most unexpected ways, and your smile never run out of reasons. Have a beautiful year ahead.",
-    sign: "A tiny note for a big day ♡",
+      "How are you bro, I hope everything's fine, You know, whenever i say, mere dost bohot achhe hain, kitna pareshan krlu, bolte hain maarenge prr kabhi nhi maara, itn pyaar krte hain, i alwys remember you, Miss you bhai, Happy Bday",
+    sign: "Someone worth spending emotion with ♡",
   },
 
   ansh: {
     name: "Ansh",
     message:
-      "Keep being curious, keep exploring and keep surprising yourself. There's so much waiting for you out there. Make this year one worth telling stories about.",
-    sign: "Here's to your next adventure ♡",
+      "Crazy broo , you are really a crazy person, whom i cwith proper right can say, yeah he is my friend, really awesome, never ever change, happy Bday",
+    sign: "Real Life Shinchan♡",
   },
 
   "vinay singh": {
     name: "Vinay Singh",
     message:
-      "Wishing you a year filled with good people, crazy laughter, peaceful days and opportunities that take you somewhere amazing. You deserve the best.",
-    sign: "A heartfelt birthday wish ♡",
+      "Happy Bday bro, really thanks for always supporting me, I was really alone, you were the one who supported, i was so scared but really got courage with your help, love you",
+    sign: "A proper Hottie ♡",
   },
 
   "sawan gund": {
     name: "Sawan",
     message:
-      "May your life always have a little adventure, a little madness and a whole lot of happiness. Keep making memories that make you smile years later.",
-    sign: "A little happiness sent your way ♡",
+      "Happy Bday bro, really thanks for always supporting me, I was really alone, you were the one who supported, i was so scared but really got courage with your help, love you",
+    sign: " My coolest Friend♡",
   },
 
   arun: {
     name: "Arun",
     message:
-      "Another year, another chance to become an even better version of yourself. Hope this one brings you genuine happiness, exciting experiences and beautiful surprises.",
-    sign: "Wishing you something wonderful ♡",
+      "You are really a nice person yrr, many fights, still a good friend, a supporting friend, tere maze lene me bhut maza aata hai,, feminist kahin ka, mujhe misoginistic bulana band krr ,  happy bdya",
+    sign: " My only Poet Friend ♡",
   },
 
   shruti: {
     name: "Shruti",
     message:
-      "Never forget how special your presence can be. May your life be filled with soft mornings, happy surprises, genuine smiles and everything your heart quietly wishes for.",
-    sign: "A little sunshine, just for you ♡",
+      "Happy Bday yrr, wanna really say to you, you are one of the few people I loop upto and get inspired, I really like talking to you and being with you,You are really pretty, so never stop smiling and keep shining ",
+    sign: "Someone Worth Talking to ♡",
   },
 
   dhriti: {
     name: "Dhriti",
     message:
-      "Hope this year feels like your favourite song, your happiest memory and your most beautiful dream all at once. Keep shining in your own lovely way.",
-    sign: "With a little extra sparkle ♡",
+      "You are really a great person yrr, Really someone special, Happy bday, I hope you always be happy, Thanks for trusting me, May God bless you with all the happiness in the world",
+    sign: " The one liner Girl ♡",
   },
 };
 
