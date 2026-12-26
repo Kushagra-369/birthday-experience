@@ -100,7 +100,7 @@ export const messages: Record<string, LetterMessage> = {
       "There are people whose presence makes you want to become a little better, simply because of the way they carry themselves and look at the world. You're one of those people for me. I genuinely admire certain things about you, and sometimes even a normal conversation with you leaves me with something positive to think about.",
       "I really enjoy talking to you. Whether we're discussing something meaningful or just sharing random thoughts, I like the way our conversations flow. It's not always about having something important to say; sometimes it's just nice to have someone whose company you genuinely look forward to.",
       "I hope you never underestimate the impression you leave on people. You have so many lovely qualities, and I hope you continue discovering more of them yourself. Keep pursuing the things that excite you, trust your decisions and never feel that you need to dim your personality for anyone.",
-      "And please keep smiling. Not because you have to be happy all the time, but because I hope life gives you enough genuine reasons to smile. You deserve beautiful experiences, kind people, peaceful days and all the little things that make life feel special."
+      "And please keep smiling. Not because you have to be happy all the time, but because I hope life gives you enough genuine reasons to smile. You deserve beautiful experiences, kind people, peaceful days and all the little things that make life feel special. "
     ],
     closing: "Keep being someone whose company makes an ordinary day feel a little brighter. ♡"
   },

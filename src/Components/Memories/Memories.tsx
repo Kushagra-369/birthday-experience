@@ -93,7 +93,6 @@ const people: PersonMemory[] = [
     message: "A couple of frames, a lot of memories. Some things are better saved than explained.",
     photos: [
       "https://res.cloudinary.com/dzrvibnxs/image/upload/v1798230034/Screenshot_From_2026-12-26_01-50-24_amgb0u.png",
-      "https://res.cloudinary.com/dzrvibnxs/image/upload/v1798230130/9f7b2f72-29f9-41cd-b9c6-68f523ee0222_yifprf.jpg",
     ],
   },
   {
