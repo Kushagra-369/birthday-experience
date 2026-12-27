@@ -35,6 +35,18 @@ export const messages: Record<string, LetterMessage> = {
     closing: "Some friendships are worth wishing for in every lifetime. ♡"
   },
 
+
+  "Shivam Bhatia": {
+    paragraphs: [
+      "Kya haal chaal, meri jaan! It's another year of your life, and I genuinely hope it brings you everything that makes you happy. Some people are simply nice to have around, and I'm glad I got to know someone like you. I hope you never run short of reasons to smile or things to look forward to.",
+      "More than anything, I wish you good health, peace of mind and a life where you get to enjoy the little things without worrying too much. May your efforts turn into achievements, your plans work out beautifully and the people around you always make you feel valued.",
+      "I really hope we get to meet soon. It's been a while, and I would love to sit together, catch up on everything and make some new memories. Sometimes meeting an old friend and talking like no time has passed is one of the nicest feelings.",
+      "Until that day comes, take care of yourself, keep smiling and never forget to enjoy your journey. I hope this new chapter treats you wonderfully and gives you countless moments worth remembering."
+    ],
+    closing: "Stay healthy, stay happy and hopefully, see you very soon. My awesome friend. ♡"
+  },
+
+
   "Vinay Dhiman": {
     paragraphs: [
       "I don't think you realise how much easier you've made certain days for me. There have been times when I had so much going on in my head, and all I really needed was someone who would simply listen. Somehow, you were always one of those people I could turn to without feeling awkward or having to explain myself a hundred times.",

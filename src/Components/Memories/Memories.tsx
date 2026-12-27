@@ -54,8 +54,22 @@ const people: PersonMemory[] = [
       "https://res.cloudinary.com/dzrvibnxs/image/upload/v1798229203/34462d20-4fdf-4a05-bdd4-b68c8ed19179_wjww8r.jpg",
       "https://res.cloudinary.com/dzrvibnxs/image/upload/v1798229373/7f74f834-aef6-4b92-bb7c-edb7c6a3b6dc_z95xnm.jpg",
       "https://res.cloudinary.com/dzrvibnxs/image/upload/v1798229375/a0f7e817-d06e-4026-a121-2c1dd8d20bdd_goo9mz.jpg",
+      "https://res.cloudinary.com/dzrvibnxs/image/upload/v1798354199/2affcc3f-6974-4a0a-813d-408bd951a8ab_lh7nmz.jpg"
     ],
   },
+
+  {
+    name: "Shivam Bhatia",
+    subtitle: "A friend worth remembering",
+    message: "Four little glimpses of friendship, laughter and moments I hope we get to experience together again.",
+    photos: [
+      "https://res.cloudinary.com/dzrvibnxs/image/upload/v1798354173/Screenshot_From_2026-12-27_12-19-05_meguu2.png",
+      "https://res.cloudinary.com/dzrvibnxs/image/upload/v1798354177/Screenshot_From_2026-12-27_12-19-28_lifaln.png",
+      "https://res.cloudinary.com/dzrvibnxs/image/upload/v1798354215/711632ef-bbd0-49cf-bf5a-ada6974a0393_qebj2c.jpg",
+      "https://res.cloudinary.com/dzrvibnxs/image/upload/v1798354316/Screenshot_From_2026-12-27_12-21-41_lpf5dk.png",
+    ],
+  },
+
   {
     name: "Vinay Dhiman",
     subtitle: "The moments in between",
@@ -101,6 +115,7 @@ const people: PersonMemory[] = [
     message: "One photograph, one little chapter in the album. Because every person deserves a place in the story.",
     photos: [
       "https://res.cloudinary.com/dzrvibnxs/image/upload/v1798230257/Screenshot_From_2026-12-26_01-53-11_e2e4e4.png",
+      "https://res.cloudinary.com/dzrvibnxs/image/upload/v1798354230/a9281583-c7a2-49df-9448-18f8e8150be6_hoavsi.jpg"
     ],
   },
   {
@@ -123,6 +138,9 @@ const people: PersonMemory[] = [
       "https://res.cloudinary.com/dzrvibnxs/image/upload/v1798230739/Screenshot_From_2026-12-26_02-02-13_ur30x5.png",
       "https://res.cloudinary.com/dzrvibnxs/image/upload/v1798230762/Screenshot_From_2026-12-26_02-02-33_dgupjs.png",
       "https://res.cloudinary.com/dzrvibnxs/image/upload/v1798276886/Screenshot_From_2026-12-26_14-50-48_mucdic.png",
+      "https://res.cloudinary.com/dzrvibnxs/image/upload/v1798355405/Screenshot_From_2026-12-27_12-39-55_v9yvfe.png",
+      "https://res.cloudinary.com/dzrvibnxs/image/upload/v1798355462/Screenshot_From_2026-12-27_12-40-49_nwp4s5.png",
+      "https://res.cloudinary.com/dzrvibnxs/image/upload/v1798355651/Screenshot_From_2026-12-27_12-44-00_qixaxu.png"
     ],
   },
   {
@@ -134,6 +152,8 @@ const people: PersonMemory[] = [
       "https://res.cloudinary.com/dzrvibnxs/image/upload/v1798230830/95606efa-36a0-4f2a-af19-e0f87c4f4e50_dldpme.jpg",
       "https://res.cloudinary.com/dzrvibnxs/image/upload/v1798230844/Screenshot_From_2026-12-26_02-03-55_iqgn9p.png",
       "https://res.cloudinary.com/dzrvibnxs/image/upload/v1798230909/701da81c-f553-4b52-b875-6f94bd72eaa7_oan6j3.jpg",
+      "https://res.cloudinary.com/dzrvibnxs/image/upload/v1798355700/f47d1f0c-78fc-4330-bfc5-77e821df049b_jzjvf3.jpg",
+      
     ],
   },
 ];

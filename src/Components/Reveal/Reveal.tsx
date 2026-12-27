@@ -37,6 +37,13 @@ const birthdayMessages: Record<string, BirthdayPerson> = {
     sign: "Someone really smart ♡",
   },
 
+  "shivam bhatia": {
+    name: "Shivam Bhatia",
+    message:
+      "kya haal chaal meri jaan, Happy Bday , may you get all the happiness you deserve and I really hope you always stay healthy and joyful, I hopw we Really meet soon",
+    sign: " My awesome Friend♡",
+  },
+
   "cherag gupta": {
     name: "Cherag",
     message:
@@ -85,6 +92,7 @@ const birthdayMessages: Record<string, BirthdayPerson> = {
       "You are really a great person yrr, Really someone special, Happy bday, I hope you always be happy, Thanks for trusting me, May God bless you with all the happiness in the world",
     sign: " The one liner Girl ♡",
   },
+
 };
 
 const defaultPerson: BirthdayPerson = {
