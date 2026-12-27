@@ -67,6 +67,7 @@ const people: PersonMemory[] = [
       "https://res.cloudinary.com/dzrvibnxs/image/upload/v1798354177/Screenshot_From_2026-12-27_12-19-28_lifaln.png",
       "https://res.cloudinary.com/dzrvibnxs/image/upload/v1798354215/711632ef-bbd0-49cf-bf5a-ada6974a0393_qebj2c.jpg",
       "https://res.cloudinary.com/dzrvibnxs/image/upload/v1798354316/Screenshot_From_2026-12-27_12-21-41_lpf5dk.png",
+      "https://res.cloudinary.com/dzrvibnxs/image/upload/v1798357701/0276e521-8457-4c06-af7e-9aef84237c3e_e0jopx.jpg"
     ],
   },
 
@@ -153,7 +154,6 @@ const people: PersonMemory[] = [
       "https://res.cloudinary.com/dzrvibnxs/image/upload/v1798230844/Screenshot_From_2026-12-26_02-03-55_iqgn9p.png",
       "https://res.cloudinary.com/dzrvibnxs/image/upload/v1798230909/701da81c-f553-4b52-b875-6f94bd72eaa7_oan6j3.jpg",
       "https://res.cloudinary.com/dzrvibnxs/image/upload/v1798355700/f47d1f0c-78fc-4330-bfc5-77e821df049b_jzjvf3.jpg",
-      
     ],
   },
 ];
