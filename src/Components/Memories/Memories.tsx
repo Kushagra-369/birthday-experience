@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import { AnimatePresence, motion } from "framer-motion";
 import {
   Heart,
@@ -13,12 +13,16 @@ interface PersonMemory {
   subtitle: string;
   message: string;
   photos: string[];
+  secretMessage?: string;
 }
 
 interface MemoriesProps {
   name?: string;
   onContinue?: () => void;
 }
+
+const DEFAULT_SECRET_MESSAGE =
+  "Some people make the world brighter just by being in it. You're one of them. Here's to more memories, more laughter, and more beautiful moments ahead. Whatever this new chapter brings, may it be kind to you.";
 
 const people: PersonMemory[] = [
   {
@@ -206,17 +210,79 @@ export default function Memories({ name, onContinue }: MemoriesProps) {
   );
 
   const [activePhoto, setActivePhoto] = useState<number | null>(null);
+  const [exploredPhotos, setExploredPhotos] = useState<Set<number>>(
+    () => new Set()
+  );
+  const [surpriseOpen, setSurpriseOpen] = useState(false);
+  const [envelopeOpening, setEnvelopeOpening] = useState(false);
+  const [justUnlocked, setJustUnlocked] = useState(false);
+
+  const envelopeTimerRef = useRef<number | null>(null);
+  const lastDragRef = useRef<{ index: number; time: number }>({
+    index: -1,
+    time: 0,
+  });
+  const prevAllExploredRef = useRef(false);
+
+  const allExplored = person
+    ? exploredPhotos.size >= person.photos.length
+    : false;
 
   useEffect(() => {
     setActivePhoto(null);
+    setExploredPhotos(new Set());
+    setSurpriseOpen(false);
+    setEnvelopeOpening(false);
+    setJustUnlocked(false);
+    prevAllExploredRef.current = false;
+    lastDragRef.current = { index: -1, time: 0 };
+
+    if (envelopeTimerRef.current !== null) {
+      window.clearTimeout(envelopeTimerRef.current);
+      envelopeTimerRef.current = null;
+    }
   }, [requestedName]);
 
   useEffect(() => {
-    if (activePhoto === null) return;
+    if (activePhoto !== null) {
+      setExploredPhotos((prev) => {
+        if (prev.has(activePhoto)) return prev;
+        const next = new Set(prev);
+        next.add(activePhoto);
+        return next;
+      });
+    }
+  }, [activePhoto]);
+
+  useEffect(() => {
+    const was = prevAllExploredRef.current;
+    prevAllExploredRef.current = allExplored;
+    if (allExplored && !was) {
+      setJustUnlocked(true);
+      const t = window.setTimeout(() => setJustUnlocked(false), 3200);
+      return () => window.clearTimeout(t);
+    }
+  }, [allExplored]);
+
+  useEffect(() => {
+    return () => {
+      if (envelopeTimerRef.current !== null) {
+        window.clearTimeout(envelopeTimerRef.current);
+      }
+    };
+  }, []);
+
+  useEffect(() => {
+    if (activePhoto === null && !surpriseOpen) return;
 
     const handleKey = (event: KeyboardEvent) => {
-      if (event.key === "Escape") setActivePhoto(null);
+      if (event.key === "Escape") {
+        setActivePhoto(null);
+        setSurpriseOpen(false);
+        return;
+      }
 
+      if (activePhoto === null) return;
       if (!person || person.photos.length <= 1) return;
 
       if (event.key === "ArrowRight") {
@@ -241,7 +307,7 @@ export default function Memories({ name, onContinue }: MemoriesProps) {
       window.removeEventListener("keydown", handleKey);
       document.body.style.overflow = "";
     };
-  }, [activePhoto, person]);
+  }, [activePhoto, person, surpriseOpen]);
 
   if (!person) {
     return (
@@ -255,6 +321,26 @@ export default function Memories({ name, onContinue }: MemoriesProps) {
 
   const otherPhotos = person.photos.slice(1);
   const closePhoto = () => setActivePhoto(null);
+
+  const handleEnvelopeClick = () => {
+    // Envelope is a photo envelope. It ALWAYS reveals person.photos[0].
+    // Guards prevent double timers or firing while a modal transition is in flight.
+    if (envelopeOpening) return;
+    if (activePhoto !== null) return;
+    if (surpriseOpen) return;
+
+    setEnvelopeOpening(true);
+
+    if (envelopeTimerRef.current !== null) {
+      window.clearTimeout(envelopeTimerRef.current);
+    }
+
+    envelopeTimerRef.current = window.setTimeout(() => {
+      envelopeTimerRef.current = null;
+      setEnvelopeOpening(false);
+      setActivePhoto(0);
+    }, 900);
+  };
 
   return (
     <main className="memory-page">
@@ -290,10 +376,19 @@ export default function Memories({ name, onContinue }: MemoriesProps) {
                 style={{
                   left: position.left,
                   top: position.top,
-                  ["--photo-rotation" as string]: `${position.rotate}deg`,
                 }}
-                initial={{ opacity: 0, y: 24, scale: 0.85 }}
-                animate={{ opacity: 1, y: 0, scale: 1 }}
+                initial={{
+                  opacity: 0,
+                  y: 24,
+                  scale: 0.85,
+                  rotate: position.rotate,
+                }}
+                animate={{
+                  opacity: 1,
+                  y: 0,
+                  scale: 1,
+                  rotate: position.rotate,
+                }}
                 transition={{
                   delay: 0.15 + index * 0.08,
                   duration: 0.65,
@@ -305,7 +400,32 @@ export default function Memories({ name, onContinue }: MemoriesProps) {
                   zIndex: 20,
                   y: -5,
                 }}
-                onClick={() => setActivePhoto(index + 1)}
+                whileDrag={{
+                  scale: 1.15,
+                  rotate: position.rotate * 0.3,
+                  zIndex: 30,
+                  cursor: "grabbing",
+                  boxShadow: "0 30px 65px rgba(0,0,0,.55)",
+                }}
+                drag
+                dragSnapToOrigin
+                dragElastic={0.2}
+                dragTransition={{ bounceStiffness: 220, bounceDamping: 18 }}
+                onDragEnd={(_, info) => {
+                  const dist = Math.hypot(info.offset.x, info.offset.y);
+                  if (dist > 5) {
+                    lastDragRef.current = { index, time: Date.now() };
+                  }
+                }}
+                onClick={() => {
+                  if (envelopeOpening) return;
+                  const { index: draggedIndex, time } = lastDragRef.current;
+                  if (draggedIndex === index && Date.now() - time < 250) {
+                    lastDragRef.current = { index: -1, time: 0 };
+                    return;
+                  }
+                  setActivePhoto(index + 1);
+                }}
                 aria-label={`Open memory ${index + 2}`}
               >
                 <div className="scattered-image">
@@ -313,6 +433,7 @@ export default function Memories({ name, onContinue }: MemoriesProps) {
                     src={photo}
                     alt={`${person.name} memory ${index + 2}`}
                     loading="eager"
+                    draggable={false}
                   />
                 </div>
 
@@ -332,9 +453,58 @@ export default function Memories({ name, onContinue }: MemoriesProps) {
           animate={{ opacity: 1, y: 0, scale: 1 }}
           transition={{ duration: 0.8, delay: 0.15 }}
         >
+          <AnimatePresence>
+            {envelopeOpening && (
+              <>
+                <motion.div
+                  key="env-glow"
+                  className="env-magic-glow"
+                  initial={{ opacity: 0, scale: 0.3 }}
+                  animate={{
+                    opacity: [0, 1, 0.7, 0],
+                    scale: [0.3, 1.25, 1.45, 1.7],
+                  }}
+                  transition={{ duration: 0.9, times: [0, 0.3, 0.65, 1] }}
+                  exit={{ opacity: 0 }}
+                />
+                <motion.div
+                  key="env-rays"
+                  className="env-magic-rays"
+                  initial={{ opacity: 0, scale: 0.5, rotate: -30 }}
+                  animate={{
+                    opacity: [0, 0.9, 0.6, 0],
+                    scale: [0.5, 1.3, 1.55, 1.8],
+                    rotate: 0,
+                  }}
+                  transition={{ duration: 0.9, times: [0, 0.3, 0.65, 1] }}
+                  exit={{ opacity: 0 }}
+                />
+                <motion.div
+                  key="env-sparkles"
+                  className="env-magic-sparkles"
+                  initial={{ opacity: 0 }}
+                  animate={{ opacity: [0, 1, 0.6, 0] }}
+                  transition={{ duration: 0.9, times: [0, 0.25, 0.65, 1] }}
+                  exit={{ opacity: 0 }}
+                >
+                  <span>✦</span>
+                  <span>✧</span>
+                  <span>✦</span>
+                  <span>✧</span>
+                  <span>✦</span>
+                  <span>✧</span>
+                </motion.div>
+              </>
+            )}
+          </AnimatePresence>
+
           <button
-            className={`envelope ${activePhoto === 0 ? "envelope-open" : ""}`}
-            onClick={() => setActivePhoto(activePhoto === 0 ? null : 0)}
+            className={`envelope ${
+              envelopeOpening || activePhoto === 0 ? "envelope-open" : ""
+            } ${allExplored ? "envelope-unlocked" : ""} ${
+              justUnlocked ? "envelope-just-unlocked" : ""
+            }`}
+            onClick={handleEnvelopeClick}
             aria-label="Open the special photo inside the envelope"
           >
             <div className="envelope-back">
@@ -362,7 +532,24 @@ export default function Memories({ name, onContinue }: MemoriesProps) {
             <span>ONE SPECIAL MEMORY INSIDE</span>
             <span className="hint-arrow">↑</span>
             <strong>Click to open</strong>
+            {exploredPhotos.size > 0 && (
+              <span className="explore-progress">
+                {exploredPhotos.size} / {person.photos.length} found
+              </span>
+            )}
           </div>
+
+          {allExplored && (
+            <button
+              type="button"
+              className="surprise-trigger"
+              onClick={() => setSurpriseOpen(true)}
+              aria-label="Open the secret surprise"
+            >
+              <Sparkles size={12} />
+              Open the secret
+            </button>
+          )}
         </motion.div>
       </section>
 
@@ -454,6 +641,74 @@ export default function Memories({ name, onContinue }: MemoriesProps) {
                 <ArrowLeft size={15} />
                 Put it back
               </button>
+            </motion.div>
+          </motion.div>
+        )}
+      </AnimatePresence>
+
+      <AnimatePresence>
+        {surpriseOpen && (
+          <motion.div
+            className="surprise-overlay"
+            initial={{ opacity: 0 }}
+            animate={{ opacity: 1 }}
+            exit={{ opacity: 0 }}
+            onClick={() => setSurpriseOpen(false)}
+          >
+            <button
+              className="reveal-close"
+              onClick={() => setSurpriseOpen(false)}
+              aria-label="Close surprise"
+            >
+              <X size={22} />
+            </button>
+
+            <motion.div
+              className="surprise-content"
+              onClick={(event) => event.stopPropagation()}
+            >
+              <motion.div
+                className="surprise-seal"
+                initial={{ opacity: 0, scale: 0.4 }}
+                animate={{
+                  opacity: [0, 1, 1, 0],
+                  scale: [0.4, 1.1, 1, 1.55],
+                }}
+                transition={{ duration: 1.4, times: [0, 0.25, 0.7, 1] }}
+              >
+                <Heart size={70} fill="currentColor" />
+              </motion.div>
+
+              <motion.div
+                className="surprise-sparkle-burst"
+                initial={{ opacity: 0, scale: 0.5 }}
+                animate={{ opacity: [0, 1, 0], scale: [0.5, 1.5, 2.1] }}
+                transition={{ duration: 1.4, times: [0, 0.5, 1] }}
+              >
+                ✦ &nbsp; ✧ &nbsp; ✦ &nbsp; ✧ &nbsp; ✦
+              </motion.div>
+
+              <motion.div
+                className="surprise-card"
+                initial={{ opacity: 0, y: 50, scale: 0.6, rotate: -4 }}
+                animate={{ opacity: 1, y: 0, scale: 1, rotate: 0 }}
+                transition={{
+                  delay: 1.2,
+                  duration: 1,
+                  type: "spring",
+                  stiffness: 90,
+                  damping: 18,
+                }}
+              >
+                <Sparkles size={22} />
+                <span className="surprise-eyebrow">A SECRET KEPT FOR YOU</span>
+                <h2>Dear {person.name},</h2>
+                <p>{person.secretMessage ?? DEFAULT_SECRET_MESSAGE}</p>
+                <div className="surprise-heart">♡</div>
+                <span className="surprise-signature">
+                  FROM SOMEONE WHO CARES
+                </span>
+              </motion.div>
             </motion.div>
           </motion.div>
         )}
@@ -575,8 +830,7 @@ export default function Memories({ name, onContinue }: MemoriesProps) {
           background: #fff8f0;
           color: #443341;
           box-shadow: 0 18px 38px rgba(0,0,0,.34);
-          cursor: zoom-in;
-          transform: rotate(var(--photo-rotation));
+          cursor: grab;
           transition: box-shadow .25s ease;
         }
 
@@ -588,6 +842,7 @@ export default function Memories({ name, onContinue }: MemoriesProps) {
           height: clamp(145px, 19vh, 205px);
           overflow: hidden;
           background: #211a27;
+          pointer-events: none;
         }
 
         .scattered-image img {
@@ -596,6 +851,8 @@ export default function Memories({ name, onContinue }: MemoriesProps) {
           height: 100%;
           object-fit: contain;
           background: #211a27;
+          pointer-events: none;
+          user-select: none;
         }
 
         .scattered-caption {
@@ -603,6 +860,7 @@ export default function Memories({ name, onContinue }: MemoriesProps) {
           text-align: left;
           color: #655263;
           font: italic 10px/1.3 Georgia, serif;
+          pointer-events: none;
         }
 
         .photo-heart {
@@ -611,6 +869,7 @@ export default function Memories({ name, onContinue }: MemoriesProps) {
           bottom: 7px;
           color: #bd849e;
           font-size: 13px;
+          pointer-events: none;
         }
 
         .envelope-wrap {
@@ -624,6 +883,84 @@ export default function Memories({ name, onContinue }: MemoriesProps) {
           flex-direction: column;
           align-items: center;
         }
+
+        .env-magic-glow {
+          position: absolute;
+          left: 50%;
+          top: 66px;
+          width: 280px;
+          height: 280px;
+          margin-left: -140px;
+          margin-top: -140px;
+          border-radius: 50%;
+          background: radial-gradient(
+            circle,
+            rgba(255, 220, 235, 0.85),
+            rgba(230, 180, 200, 0.35) 45%,
+            transparent 70%
+          );
+          filter: blur(18px);
+          pointer-events: none;
+          z-index: 1;
+        }
+
+        .env-magic-rays {
+          position: absolute;
+          left: 50%;
+          top: 66px;
+          width: 260px;
+          height: 260px;
+          margin-left: -130px;
+          margin-top: -130px;
+          border-radius: 50%;
+          background: conic-gradient(
+            from 0deg,
+            transparent 0deg,
+            rgba(255, 210, 230, 0.55) 20deg,
+            transparent 40deg,
+            rgba(255, 230, 240, 0.45) 70deg,
+            transparent 90deg,
+            rgba(255, 210, 230, 0.5) 130deg,
+            transparent 150deg,
+            rgba(255, 230, 240, 0.4) 190deg,
+            transparent 210deg,
+            rgba(255, 210, 230, 0.55) 250deg,
+            transparent 270deg,
+            rgba(255, 230, 240, 0.45) 310deg,
+            transparent 330deg
+          );
+          filter: blur(2px);
+          pointer-events: none;
+          z-index: 1;
+          mask-image: radial-gradient(circle, transparent 30%, black 55%, transparent 85%);
+          -webkit-mask-image: radial-gradient(circle, transparent 30%, black 55%, transparent 85%);
+        }
+
+        .env-magic-sparkles {
+          position: absolute;
+          left: 50%;
+          top: 66px;
+          width: 300px;
+          height: 240px;
+          margin-left: -150px;
+          margin-top: -120px;
+          pointer-events: none;
+          z-index: 2;
+          color: #ffe6f0;
+          font-size: 16px;
+        }
+
+        .env-magic-sparkles span {
+          position: absolute;
+          text-shadow: 0 0 10px rgba(255, 200, 220, 0.9);
+        }
+
+        .env-magic-sparkles span:nth-child(1) { left: 6%; top: 20%; font-size: 18px; }
+        .env-magic-sparkles span:nth-child(2) { right: 8%; top: 12%; font-size: 14px; }
+        .env-magic-sparkles span:nth-child(3) { left: 14%; bottom: 18%; font-size: 16px; }
+        .env-magic-sparkles span:nth-child(4) { right: 12%; bottom: 22%; font-size: 18px; }
+        .env-magic-sparkles span:nth-child(5) { left: 46%; top: 2%; font-size: 20px; }
+        .env-magic-sparkles span:nth-child(6) { right: 40%; bottom: 6%; font-size: 15px; }
 
         .envelope {
           position: relative;
@@ -702,7 +1039,7 @@ export default function Memories({ name, onContinue }: MemoriesProps) {
           color: #fff5f2;
           background: #a86c88;
           transform: translate(-50%, -5%);
-          transition: opacity .3s;
+          transition: opacity .3s, background .3s, box-shadow .3s;
         }
 
         .envelope-open .envelope-flap {
@@ -715,6 +1052,41 @@ export default function Memories({ name, onContinue }: MemoriesProps) {
 
         .envelope-open .envelope-seal {
           opacity: 0;
+        }
+
+        .envelope-unlocked .envelope-seal {
+          background: #e8b3c8;
+          box-shadow:
+            0 0 14px rgba(232, 179, 200, 0.85),
+            0 0 34px rgba(232, 179, 200, 0.5);
+          animation: seal-pulse 1.8s ease-in-out infinite;
+        }
+
+        @keyframes seal-pulse {
+          0%, 100% {
+            transform: translate(-50%, -5%) scale(1);
+            box-shadow:
+              0 0 14px rgba(232, 179, 200, 0.85),
+              0 0 34px rgba(232, 179, 200, 0.5);
+          }
+          50% {
+            transform: translate(-50%, -5%) scale(1.18);
+            box-shadow:
+              0 0 22px rgba(232, 179, 200, 1),
+              0 0 48px rgba(232, 179, 200, 0.7);
+          }
+        }
+
+        .envelope-just-unlocked {
+          animation: envelope-welcome 1.6s ease-out;
+        }
+
+        @keyframes envelope-welcome {
+          0% { transform: scale(1); }
+          20% { transform: scale(1.08); }
+          40% { transform: scale(0.98); }
+          60% { transform: scale(1.04); }
+          100% { transform: scale(1); }
         }
 
         .envelope-hint {
@@ -737,6 +1109,13 @@ export default function Memories({ name, onContinue }: MemoriesProps) {
           letter-spacing: 1px;
         }
 
+        .explore-progress {
+          margin-top: 2px;
+          color: #b294b1;
+          font-size: 8px;
+          letter-spacing: 1.4px;
+        }
+
         .hint-arrow {
           font-size: 16px;
           animation: hint-bounce 1.2s infinite;
@@ -745,6 +1124,37 @@ export default function Memories({ name, onContinue }: MemoriesProps) {
         @keyframes hint-bounce {
           0%, 100% { transform: translateY(0); }
           50% { transform: translateY(-5px); }
+        }
+
+        .surprise-trigger {
+          position: absolute;
+          top: 240px;
+          left: 50%;
+          transform: translateX(-50%);
+          pointer-events: auto;
+          display: inline-flex;
+          align-items: center;
+          gap: 7px;
+          padding: 9px 16px;
+          border: 1px solid rgba(255, 214, 231, 0.55);
+          border-radius: 26px;
+          color: #ffe6f0;
+          background: linear-gradient(120deg, rgba(196, 128, 158, 0.92), rgba(140, 108, 168, 0.92));
+          font: 10px Arial, sans-serif;
+          letter-spacing: 1.2px;
+          text-transform: uppercase;
+          cursor: pointer;
+          box-shadow:
+            0 10px 28px rgba(120, 80, 120, 0.45),
+            0 0 20px rgba(255, 200, 220, 0.5),
+            inset 0 1px rgba(255, 255, 255, 0.3);
+          transition: transform .2s ease, filter .2s ease;
+          white-space: nowrap;
+        }
+
+        .surprise-trigger:hover {
+          transform: translateX(-50%) translateY(-2px);
+          filter: brightness(1.12);
         }
 
         .memory-bottom {
@@ -966,6 +1376,98 @@ export default function Memories({ name, onContinue }: MemoriesProps) {
           cursor: pointer;
         }
 
+        .surprise-overlay {
+          position: fixed;
+          inset: 0;
+          z-index: 1100;
+          display: flex;
+          justify-content: center;
+          align-items: center;
+          padding: 24px;
+          background:
+            radial-gradient(ellipse at center, rgba(60, 30, 60, 0.9), rgba(13, 9, 20, 0.96));
+          backdrop-filter: blur(18px);
+        }
+
+        .surprise-content {
+          position: relative;
+          width: min(620px, 92vw);
+          display: flex;
+          justify-content: center;
+          align-items: center;
+        }
+
+        .surprise-seal {
+          position: absolute;
+          color: #ffd6e7;
+          filter: drop-shadow(0 0 28px rgba(255, 180, 210, 0.85));
+          pointer-events: none;
+        }
+
+        .surprise-sparkle-burst {
+          position: absolute;
+          color: #ffe6f0;
+          font-size: 26px;
+          letter-spacing: 8px;
+          text-shadow: 0 0 18px rgba(255, 200, 220, 0.9);
+          pointer-events: none;
+          white-space: nowrap;
+        }
+
+        .surprise-card {
+          position: relative;
+          z-index: 2;
+          width: 100%;
+          padding: 38px 34px 30px;
+          text-align: center;
+          color: #513b4b;
+          background: linear-gradient(145deg, #fff8f0, #f2e4e9);
+          border-radius: 6px;
+          box-shadow:
+            0 30px 100px #000a,
+            0 0 60px rgba(255, 180, 210, 0.35);
+        }
+
+        .surprise-card > svg {
+          color: #b57e98;
+        }
+
+        .surprise-eyebrow {
+          display: block;
+          margin-top: 14px;
+          color: #a47b91;
+          font: 8px Arial, sans-serif;
+          letter-spacing: 2.4px;
+        }
+
+        .surprise-card h2 {
+          margin: 20px 0 16px;
+          color: #4a3344;
+          font-size: clamp(26px, 3vw, 36px);
+          font-weight: 400;
+        }
+
+        .surprise-card p {
+          margin: 0 auto;
+          max-width: 480px;
+          color: #6c5566;
+          font: italic 16px/1.85 Georgia, serif;
+        }
+
+        .surprise-heart {
+          margin: 26px 0 10px;
+          color: #c98aa7;
+          font-size: 40px;
+          line-height: 1;
+        }
+
+        .surprise-signature {
+          display: block;
+          color: #a47b91;
+          font: 8px Arial, sans-serif;
+          letter-spacing: 2.2px;
+        }
+
         .memory-error {
           min-height: 100vh;
           display: flex;
@@ -1003,6 +1505,8 @@ export default function Memories({ name, onContinue }: MemoriesProps) {
           }
 
           .envelope-hint { top: 130px; }
+
+          .surprise-trigger { top: 224px; }
 
           .memory-bottom { padding: 12px 0 8px; }
         }
@@ -1075,6 +1579,8 @@ export default function Memories({ name, onContinue }: MemoriesProps) {
           .scattered-caption { font-size: 8px; }
           .envelope-wrap { top: 48%; }
 
+          .surprise-trigger { top: 232px; }
+
           .memory-bottom {
             grid-template-columns: 1fr;
             gap: 22px;
@@ -1117,6 +1623,14 @@ export default function Memories({ name, onContinue }: MemoriesProps) {
           .revealed-message p { font-size: 13px; }
           .revealed-signature { margin-top: 10px; }
           .return-to-envelope { grid-column: 1; }
+
+          .surprise-card {
+            padding: 28px 20px 22px;
+          }
+
+          .surprise-card p {
+            font-size: 14px;
+          }
         }
 
         @media (prefers-reduced-motion: reduce) {

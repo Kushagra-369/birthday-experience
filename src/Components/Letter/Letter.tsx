@@ -1,7 +1,9 @@
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useRef, useState, useCallback } from "react";
+import type { RefObject } from "react";
 import { Canvas, useFrame } from "@react-three/fiber";
+import type { ThreeEvent } from "@react-three/fiber";
 import { Float } from "@react-three/drei";
-import { AnimatePresence, motion } from "framer-motion";
+import { AnimatePresence, motion, animate, useMotionValue } from "framer-motion";
 import * as THREE from "three";
 import "./Letter.css";
 import HeartShape from "../HeartShape";
@@ -40,34 +42,210 @@ interface TeddyProps {
   muzzle: string;
   nose: string;
   side: "left" | "right";
+  rootRef: RefObject<THREE.Group | null>;
+  interactive?: boolean;
+  activeDrag?: { current: "left" | "right" | null };
 }
 
-function Teddy({ fur, muzzle, nose, side }: TeddyProps) {
-  const root = useRef<THREE.Group>(null);
+function Teddy({
+  fur,
+  muzzle,
+  nose,
+  side,
+  rootRef,
+  interactive = false,
+  activeDrag,
+}: TeddyProps) {
+  const root = rootRef;
   const leftArm = useRef<THREE.Group>(null);
   const rightArm = useRef<THREE.Group>(null);
   const leftLeg = useRef<THREE.Group>(null);
   const rightLeg = useRef<THREE.Group>(null);
   const head = useRef<THREE.Group>(null);
 
+  const dragState = useRef<"none" | "dragging" | "returning">("none");
+  const dragTarget = useRef(new THREE.Vector3());
+  const dragOffset = useRef(new THREE.Vector3());
+  const dragPlane = useRef(new THREE.Plane());
+  const dragCamera = useRef<THREE.Camera | null>(null);
+  const dragCanvas = useRef<HTMLCanvasElement | null>(null);
+  const dragBounds = useRef({ x: 3, y: 1.6 });
+  const velocity = useRef(new THREE.Vector3());
+  const returnTime = useRef(0);
+  const cleanupDrag = useRef<(() => void) | null>(null);
+  const springTarget = useRef(new THREE.Vector3());
+
+  useEffect(() => {
+    return () => {
+      cleanupDrag.current?.();
+      document.body.style.cursor = "auto";
+    };
+  }, []);
+
   const sign = side === "left" ? -1 : 1; // world x sign
 
-  useFrame((state) => {
+  const handlePointerDown = (event: ThreeEvent<PointerEvent>) => {
+    if (!interactive) return;
+    if (dragState.current !== "none") return;
+    if (activeDrag && activeDrag.current && activeDrag.current !== side) return;
+    if (!root.current) return;
+
+    event.stopPropagation();
+    event.nativeEvent.preventDefault?.();
+
+    const canvas = event.nativeEvent.target as HTMLCanvasElement | null;
+    const parent = root.current.parent;
+    if (!canvas || !parent) return;
+
+    if (activeDrag) activeDrag.current = side;
+
+    const camera = event.camera;
+    const normal = new THREE.Vector3();
+    camera.getWorldDirection(normal);
+    const plane = new THREE.Plane().setFromNormalAndCoplanarPoint(
+      normal,
+      event.point
+    );
+
+    dragPlane.current = plane;
+    dragCamera.current = camera;
+    dragCanvas.current = canvas;
+
+    const dist = Math.abs(plane.distanceToPoint(camera.position));
+    const persp = camera as THREE.PerspectiveCamera;
+    const vFov = THREE.MathUtils.degToRad(persp.fov);
+    const height = 2 * Math.tan(vFov / 2) * dist;
+    const width = height * (persp.aspect || 1);
+    dragBounds.current = {
+      x: Math.max(1.5, width / 2 - 0.8),
+      y: Math.max(1.0, height / 2 - 1.0),
+    };
+
+    const localPoint = parent.worldToLocal(event.point.clone());
+    dragOffset.current.copy(root.current.position).sub(localPoint);
+
+    dragState.current = "dragging";
+    dragTarget.current.copy(root.current.position);
+
+    const raycaster = new THREE.Raycaster();
+    const ndc = new THREE.Vector2();
+    const hit = new THREE.Vector3();
+
+    const onMove = (ev: PointerEvent) => {
+      if (!dragCanvas.current || !dragCamera.current) return;
+      ev.preventDefault();
+
+      const r = dragCanvas.current.getBoundingClientRect();
+      ndc.x = ((ev.clientX - r.left) / r.width) * 2 - 1;
+      ndc.y = -((ev.clientY - r.top) / r.height) * 2 + 1;
+
+      raycaster.setFromCamera(ndc, dragCamera.current);
+
+      if (raycaster.ray.intersectPlane(dragPlane.current, hit)) {
+        const p = parent.worldToLocal(hit.clone());
+        p.add(dragOffset.current);
+        p.x = THREE.MathUtils.clamp(
+          p.x,
+          -dragBounds.current.x,
+          dragBounds.current.x
+        );
+        p.y = THREE.MathUtils.clamp(
+          p.y,
+          -dragBounds.current.y,
+          dragBounds.current.y
+        );
+        p.z = THREE.MathUtils.clamp(p.z, -0.5, 0.5);
+        dragTarget.current.copy(p);
+      }
+    };
+
+    const onUp = () => {
+      window.removeEventListener("pointermove", onMove);
+      window.removeEventListener("pointerup", onUp);
+      window.removeEventListener("pointercancel", onUp);
+      cleanupDrag.current = null;
+
+      if (dragState.current === "dragging") {
+        dragState.current = "returning";
+        velocity.current.set(0, 0, 0);
+        returnTime.current = 0;
+      }
+
+      if (activeDrag) activeDrag.current = null;
+      document.body.style.cursor = "auto";
+    };
+
+    window.addEventListener("pointermove", onMove, { passive: false });
+    window.addEventListener("pointerup", onUp);
+    window.addEventListener("pointercancel", onUp);
+
+    cleanupDrag.current = () => {
+      window.removeEventListener("pointermove", onMove);
+      window.removeEventListener("pointerup", onUp);
+      window.removeEventListener("pointercancel", onUp);
+    };
+
+    document.body.style.cursor = "grabbing";
+  };
+
+  const handlePointerOver = (event: ThreeEvent<PointerEvent>) => {
+    if (!interactive) return;
+    if (dragState.current === "none") {
+      event.stopPropagation();
+      document.body.style.cursor = "grab";
+    }
+  };
+
+  const handlePointerOut = (event: ThreeEvent<PointerEvent>) => {
+    if (!interactive) return;
+    if (dragState.current === "none") {
+      event.stopPropagation();
+      document.body.style.cursor = "auto";
+    }
+  };
+
+  useFrame((state, delta) => {
     const t = state.clock.elapsedTime;
     const approach = THREE.MathUtils.smoothstep(t, 0.3, 2.3);
     const hug = THREE.MathUtils.smoothstep(t, 2.3, 3.1);
     const breathe = Math.sin(t * 2.2) * 0.014 * hug;
 
     if (root.current) {
-      // Run in from the sides, stop close enough for the bodies to press together.
-      root.current.position.x = THREE.MathUtils.lerp(
-        sign * 2.3,
-        sign * 0.62,
-        approach
-      );
-      root.current.position.y =
-        Math.sin(t * 11) * 0.06 * (1 - hug) + breathe;
+      const homeX = THREE.MathUtils.lerp(sign * 2.3, sign * 0.62, approach);
+      const homeY = Math.sin(t * 11) * 0.06 * (1 - hug) + breathe;
+      const homeZ = 0;
 
+      if (dragState.current === "dragging") {
+        root.current.position.copy(dragTarget.current);
+      } else if (dragState.current === "returning") {
+        returnTime.current += delta;
+        const target = springTarget.current.set(homeX, homeY, homeZ);
+        const pos = root.current.position;
+        const dt = Math.min(delta, 0.02);
+        const stiffness = 260;
+        const damping = 18;
+
+        velocity.current.x += (target.x - pos.x) * stiffness * dt;
+        velocity.current.y += (target.y - pos.y) * stiffness * dt;
+        velocity.current.z += (target.z - pos.z) * stiffness * dt;
+        velocity.current.multiplyScalar(Math.max(0, 1 - damping * dt));
+        pos.addScaledVector(velocity.current, dt);
+
+        if (
+          returnTime.current > 0.8 ||
+          (pos.distanceTo(target) < 0.04 && velocity.current.length() < 0.4)
+        ) {
+          pos.copy(target);
+          velocity.current.set(0, 0, 0);
+          dragState.current = "none";
+        }
+      } else {
+        root.current.position.x = homeX;
+        root.current.position.y = homeY;
+        root.current.position.z = homeZ;
+      }
+
+      // Run in from the sides, stop close enough for the bodies to press together.
       // Face each other (mostly profile, slightly toward camera).
       root.current.rotation.y = -sign * THREE.MathUtils.lerp(0.45, 0.95, approach);
 
@@ -112,7 +290,13 @@ function Teddy({ fur, muzzle, nose, side }: TeddyProps) {
   });
 
   return (
-    <group ref={root} scale={1.18}>
+    <group
+      ref={root}
+      scale={1.18}
+      onPointerDown={handlePointerDown}
+      onPointerOver={handlePointerOver}
+      onPointerOut={handlePointerOut}
+    >
       {/* Body */}
       <mesh position={[0, -0.43, 0]} scale={[0.48, 0.59, 0.38]} castShadow>
         <sphereGeometry args={[1, 40, 32]} />
@@ -225,8 +409,18 @@ function Teddy({ fur, muzzle, nose, side }: TeddyProps) {
   );
 }
 
-function HugScene() {
+function HugScene({
+  interactive,
+  onSeparation,
+}: {
+  interactive: boolean;
+  onSeparation: (value: number) => void;
+}) {
   const scene = useRef<THREE.Group>(null);
+  const leftRoot = useRef<THREE.Group | null>(null);
+  const rightRoot = useRef<THREE.Group | null>(null);
+  const activeDrag = useRef<"left" | "right" | null>(null);
+  const lastSep = useRef(0);
 
   useFrame((state) => {
     if (!scene.current) return;
@@ -237,17 +431,60 @@ function HugScene() {
       1 + Math.sin(t * 3.2) * 0.01 * hug,
       1
     );
+
+    if (interactive && leftRoot.current && rightRoot.current) {
+      const dist = leftRoot.current.position.distanceTo(
+        rightRoot.current.position
+      );
+      const homeDist = 1.24;
+      const maxDist = 3.4;
+      const sep = THREE.MathUtils.clamp(
+        (dist - homeDist) / (maxDist - homeDist),
+        0,
+        1
+      );
+
+      if (
+        Math.abs(sep - lastSep.current) > 0.02 ||
+        (sep === 0 && lastSep.current !== 0)
+      ) {
+        lastSep.current = sep;
+        onSeparation(sep);
+      }
+    }
   });
 
   return (
     <group ref={scene}>
-      <Teddy fur="#f4eee5" muzzle="#fff9f1" nose="#33251f" side="left" />
-      <Teddy fur="#a96e49" muzzle="#d7a17b" nose="#38231c" side="right" />
+      <Teddy
+        fur="#f4eee5"
+        muzzle="#fff9f1"
+        nose="#33251f"
+        side="left"
+        rootRef={leftRoot}
+        interactive={interactive}
+        activeDrag={activeDrag}
+      />
+      <Teddy
+        fur="#a96e49"
+        muzzle="#d7a17b"
+        nose="#38231c"
+        side="right"
+        rootRef={rightRoot}
+        interactive={interactive}
+        activeDrag={activeDrag}
+      />
     </group>
   );
 }
 
-function TeddyCanvas() {
+function TeddyCanvas({
+  interactive,
+  onSeparation,
+}: {
+  interactive: boolean;
+  onSeparation: (value: number) => void;
+}) {
   return (
     <Canvas
       shadows
@@ -259,7 +496,7 @@ function TeddyCanvas() {
       <directionalLight position={[-3, 6, 5]} intensity={2.2} castShadow />
       <pointLight position={[0, 1, 4]} intensity={1.1} color="#ffd0d8" />
       <Float speed={0.6} rotationIntensity={0.01} floatIntensity={0.02}>
-        <HugScene />
+        <HugScene interactive={interactive} onSeparation={onSeparation} />
       </Float>
     </Canvas>
   );
@@ -288,10 +525,16 @@ export default function Letter({ name, onContinue }: LetterProps) {
   const dragOffsetRef = useRef(0);
   const cleanupDrag = useRef<(() => void) | null>(null);
 
+  const crackOpacity = useMotionValue(1);
+  const sepAnim = useRef<ReturnType<typeof animate> | null>(null);
+  const hugDoneRef = useRef(false);
+
   /* ---------- cleanup ---------- */
   useEffect(() => {
     return () => {
       cleanupDrag.current?.();
+      sepAnim.current?.stop();
+      document.body.style.cursor = "auto";
     };
   }, []);
 
@@ -333,6 +576,36 @@ export default function Letter({ name, onContinue }: LetterProps) {
       return () => clearTimeout(t);
     }
   }, [stage]);
+
+  /* ---------- crack opacity follows hug state + teddy separation ---------- */
+  useEffect(() => {
+    hugDoneRef.current = hugDone;
+
+    if (hugDone) {
+      sepAnim.current?.stop();
+      sepAnim.current = animate(crackOpacity, 0, {
+        duration: 0.55,
+        ease: "easeOut",
+      });
+      return () => {
+        sepAnim.current?.stop();
+      };
+    } else {
+      crackOpacity.set(1);
+    }
+  }, [hugDone, crackOpacity]);
+
+  const handleSeparation = useCallback(
+    (value: number) => {
+      if (!hugDoneRef.current) return;
+      sepAnim.current?.stop();
+      sepAnim.current = animate(crackOpacity, value, {
+        duration: value === 0 ? 0.55 : 0.15,
+        ease: "easeOut",
+      });
+    },
+    [crackOpacity]
+  );
 
   /* ---------- measure the heart when the arrow hits ---------- */
   useEffect(() => {
@@ -738,20 +1011,19 @@ export default function Letter({ name, onContinue }: LetterProps) {
               className="crack-overlay"
               style={{
                 ...(crackStyle ?? {}),
+                opacity: crackOpacity,
                 pointerEvents: "none",
               }}
-              initial={{ x: 0, y: 0, scale: 1, opacity: 1 }}
+              initial={{ x: 0, y: 0, scale: 1 }}
               animate={{
                 x: crackAnim.x,
                 y: crackAnim.y,
                 scale: crackAnim.scale,
-                opacity: hugDone ? 0 : 1,
               }}
               transition={{
                 x: { duration: 1.0, ease: "easeInOut" },
                 y: { duration: 1.0, ease: "easeInOut" },
                 scale: { duration: 1.0, ease: "easeInOut" },
-                opacity: { duration: 0.55, ease: "easeOut" },
               }}
             >
               <Crack className="crack-overlay-svg" stroke="#4a0a1c" />
@@ -784,8 +1056,14 @@ export default function Letter({ name, onContinue }: LetterProps) {
               <div className="fin-stage">
                 <div className="fin-label left">ME</div>
                 <div className="fin-label right">YOU</div>
-                <div className="fin-canvas">
-                  <TeddyCanvas />
+                <div
+                  className="fin-canvas"
+                  style={{ pointerEvents: "auto", touchAction: "none" }}
+                >
+                  <TeddyCanvas
+                    interactive={hugDone}
+                    onSeparation={handleSeparation}
+                  />
                 </div>
               </div>
 

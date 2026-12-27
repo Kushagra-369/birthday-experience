@@ -1,5 +1,4 @@
-
-import { useRef, type ReactNode } from "react";
+import { useCallback, useEffect, useRef, type ReactNode } from "react";
 import { useFrame, type ThreeEvent } from "@react-three/fiber";
 import { Float, Sparkles, Text, RoundedBox } from "@react-three/drei";
 import * as THREE from "three";
@@ -18,23 +17,24 @@ function AnimatedPart({
   onPartClick: (part: PartName) => void;
 }) {
   const ref = useRef<THREE.Group>(null);
-  const clickTime = useRef(-10);
+  const clickTime = useRef(-100000);
 
   const handleClick = (e: ThreeEvent<MouseEvent>) => {
     e.stopPropagation();
-    clickTime.current = e.camera ? performance.now() : performance.now();
+    clickTime.current = performance.now();
     onPartClick(name);
   };
 
-  useFrame(({ clock }) => {
+  useFrame(() => {
     if (!ref.current) return;
 
-    const elapsed = clock.elapsedTime - clickTime.current / 1000;
+    const elapsed = (performance.now() - clickTime.current) / 1000;
     const active = elapsed >= 0 && elapsed < 0.55;
 
     if (!active) {
       ref.current.rotation.set(0, 0, 0);
-      ref.current.scale.setScalar(1);
+      ref.current.position.set(0, 0, 0);
+      ref.current.scale.set(1, 1, 1);
       return;
     }
 
@@ -44,22 +44,27 @@ function AnimatedPart({
     if (name === "head") {
       ref.current.rotation.z = strength * 0.25;
       ref.current.rotation.x = strength * 0.12;
+      ref.current.position.y = Math.abs(strength) * 0.1;
     }
 
     if (name === "ear") {
       ref.current.rotation.z = strength * 0.55;
+      ref.current.rotation.y = strength * 0.18;
     }
 
     if (name === "belly") {
-      ref.current.scale.y = 1 + Math.abs(strength) * 0.2;
+      ref.current.scale.y = 1 + Math.abs(strength) * 0.28;
+      ref.current.position.y = Math.abs(strength) * 0.06;
     }
 
     if (name === "hand") {
-      ref.current.rotation.z = strength * 0.65;
+      ref.current.rotation.z = strength * 0.85;
+      ref.current.rotation.y = strength * 0.32;
     }
 
     if (name === "foot") {
-      ref.current.rotation.x = strength * 0.55;
+      ref.current.rotation.x = strength * 0.7;
+      ref.current.position.z = Math.abs(strength) * 0.15;
     }
   });
 
@@ -152,7 +157,6 @@ function Heart({ heartExpanding }: { heartExpanding: boolean }) {
   );
 }
 
-
 function BackStartButton({
   onStart,
   onEnd,
@@ -162,7 +166,6 @@ function BackStartButton({
 }) {
   return (
     <group position={[0, 0, -0.69]} rotation={[0, Math.PI, 0]}>
-
       {/* END BUTTON - ABOVE START */}
       <group position={[0, 0.28, 0]}>
         <RoundedBox
@@ -228,11 +231,9 @@ function BackStartButton({
           START
         </Text>
       </group>
-
     </group>
   );
 }
-
 
 function Teddy({
   onStart,
@@ -246,43 +247,242 @@ function Teddy({
   onPartClick: (part: PartName) => void;
   isTalking: boolean;
   heartExpanding: boolean;
-}){
+}) {
   const mouthRef = useRef<THREE.Mesh>(null);
   const headRef = useRef<THREE.Group>(null);
 
+  /* --- New: refs for eyes / cheeks / Zzz --- */
+  const leftEyeRef = useRef<THREE.Group>(null);
+  const rightEyeRef = useRef<THREE.Group>(null);
+  const leftCheekRef = useRef<THREE.Group>(null);
+  const rightCheekRef = useRef<THREE.Group>(null);
+  const zzzRef = useRef<THREE.Group>(null);
+
+  /* --- New: sleep state (all refs, no per-frame React state) --- */
+  const sleepingRef = useRef(false);
+  const sleepAmount = useRef(0);
+  const lastInteractionRef = useRef(performance.now());
+  const wakeBounceRef = useRef(0);
+
+  /* --- New: happy reaction (heart expansion) --- */
+  const happyUntilRef = useRef(0);
+  const prevHeartExpandingRef = useRef(heartExpanding);
+
+  /* --- New: pointer tracking (desktop only) --- */
+  const pointerRef = useRef({ x: 0, y: 0 });
+
+  useEffect(() => {
+    const handleMove = (e: PointerEvent) => {
+      if (e.pointerType === "touch") return;
+      const x = (e.clientX / window.innerWidth) * 2 - 1;
+      const y = -((e.clientY / window.innerHeight) * 2 - 1);
+      pointerRef.current = { x, y };
+    };
+    const handleLeave = () => {
+      pointerRef.current = { x: 0, y: 0 };
+    };
+    window.addEventListener("pointermove", handleMove, { passive: true });
+    document.documentElement.addEventListener("mouseleave", handleLeave);
+    return () => {
+      window.removeEventListener("pointermove", handleMove);
+      document.documentElement.removeEventListener("mouseleave", handleLeave);
+    };
+  }, []);
+
+  /* --- New: wrap onPartClick to register interaction & wake teddy --- */
+  const handlePartClick = useCallback(
+    (part: PartName) => {
+      lastInteractionRef.current = performance.now();
+      if (sleepingRef.current) {
+        sleepingRef.current = false;
+        wakeBounceRef.current = 1;
+      }
+      onPartClick(part);
+    },
+    [onPartClick]
+  );
+
   useFrame(({ clock }, delta) => {
     const t = clock.elapsedTime;
+    const now = performance.now();
 
-    if (headRef.current) {
-      const bounce = isTalking ? Math.abs(Math.sin(t * 18)) * 0.09 : 0;
-      headRef.current.position.y = 0.72 + bounce;
+    /* --- Detect rising edge of heartExpanding --- */
+    if (heartExpanding && !prevHeartExpandingRef.current) {
+      happyUntilRef.current = now + 1400;
+      // Wake teddy so the happy reaction is fully visible
+      sleepingRef.current = false;
+      wakeBounceRef.current = 1;
+      lastInteractionRef.current = now;
+    }
+    prevHeartExpandingRef.current = heartExpanding;
+
+    const happyActive = now < happyUntilRef.current;
+
+    /* --- Sleep trigger --- */
+    if (
+      !sleepingRef.current &&
+      !isTalking &&
+      now - lastInteractionRef.current > 11000
+    ) {
+      sleepingRef.current = true;
     }
 
+    /* --- Wake teddy if talking overrides sleep --- */
+    if (sleepingRef.current && isTalking) {
+      sleepingRef.current = false;
+      wakeBounceRef.current = 1;
+      lastInteractionRef.current = now;
+    }
+
+    /* --- Sleep amount lerp --- */
+    const targetSleep = sleepingRef.current ? 1 : 0;
+    sleepAmount.current = THREE.MathUtils.damp(
+      sleepAmount.current,
+      targetSleep,
+      2.5,
+      delta
+    );
+    const sleep = sleepAmount.current;
+
+    /* --- Wake bounce --- */
+    if (wakeBounceRef.current > 0) {
+      wakeBounceRef.current = Math.max(0, wakeBounceRef.current - delta * 1.8);
+    }
+    const wakeBounce =
+      wakeBounceRef.current > 0
+        ? Math.sin(wakeBounceRef.current * Math.PI) * 0.18
+        : 0;
+
+    /* --- Happy bounce (from heartExpanding) --- */
+    const happyBounce = happyActive ? Math.abs(Math.sin(t * 9)) * 0.07 : 0;
+
+    /* --- Head animation --- */
+    if (headRef.current) {
+      const talkBounce = isTalking ? Math.abs(Math.sin(t * 18)) * 0.09 : 0;
+      const sleepLower = -sleep * 0.15;
+      headRef.current.position.y =
+        0.72 + talkBounce + sleepLower + wakeBounce + happyBounce;
+      headRef.current.rotation.z = sleep * 0.4;
+      headRef.current.rotation.x = sleep * 0.15;
+    }
+
+    /* --- Mouth animation --- */
     if (mouthRef.current) {
       const mouthOpen = isTalking
         ? 0.035 + Math.abs(Math.sin(t * 18)) * 0.12
         : 0.025;
-
+      const happyMouth = happyActive ? 0.04 : 0;
+      const targetY = mouthOpen + happyMouth;
       mouthRef.current.scale.y = THREE.MathUtils.damp(
         mouthRef.current.scale.y,
-        mouthOpen,
+        targetY,
         30,
         delta
       );
+
+      const targetX = happyActive ? 0.12 : 0.09;
+      mouthRef.current.scale.x = THREE.MathUtils.damp(
+        mouthRef.current.scale.x,
+        targetX,
+        20,
+        delta
+      );
+    }
+
+    /* --- Eye tracking --- */
+    const p = pointerRef.current;
+    const eyeTrackingActive = sleep < 0.5;
+    const eyeRangeX = 0.045;
+    const eyeRangeY = 0.04;
+    const targetEyeX = eyeTrackingActive ? p.x * eyeRangeX : 0;
+    const targetEyeY = eyeTrackingActive ? p.y * eyeRangeY : 0;
+
+    /* --- Eye closing when asleep --- */
+    const eyeOpenness = 1 - sleep * 0.88;
+
+    if (leftEyeRef.current) {
+      leftEyeRef.current.position.x = THREE.MathUtils.damp(
+        leftEyeRef.current.position.x,
+        -0.32 + targetEyeX,
+        10,
+        delta
+      );
+      leftEyeRef.current.position.y = THREE.MathUtils.damp(
+        leftEyeRef.current.position.y,
+        0.1 + targetEyeY,
+        10,
+        delta
+      );
+      leftEyeRef.current.scale.y = THREE.MathUtils.damp(
+        leftEyeRef.current.scale.y,
+        eyeOpenness,
+        8,
+        delta
+      );
+    }
+
+    if (rightEyeRef.current) {
+      rightEyeRef.current.position.x = THREE.MathUtils.damp(
+        rightEyeRef.current.position.x,
+        0.32 + targetEyeX,
+        10,
+        delta
+      );
+      rightEyeRef.current.position.y = THREE.MathUtils.damp(
+        rightEyeRef.current.position.y,
+        0.1 + targetEyeY,
+        10,
+        delta
+      );
+      rightEyeRef.current.scale.y = THREE.MathUtils.damp(
+        rightEyeRef.current.scale.y,
+        eyeOpenness,
+        8,
+        delta
+      );
+    }
+
+    /* --- Cheek brightness during happy reaction --- */
+    const cheekScale = happyActive ? 1.35 : 1;
+    if (leftCheekRef.current) {
+      const s = THREE.MathUtils.damp(
+        leftCheekRef.current.scale.x,
+        cheekScale,
+        8,
+        delta
+      );
+      leftCheekRef.current.scale.setScalar(s);
+    }
+    if (rightCheekRef.current) {
+      const s = THREE.MathUtils.damp(
+        rightCheekRef.current.scale.x,
+        cheekScale,
+        8,
+        delta
+      );
+      rightCheekRef.current.scale.setScalar(s);
+    }
+
+    /* --- Zzz --- */
+    if (zzzRef.current) {
+      const show = sleep > 0.3;
+      zzzRef.current.visible = show;
+      if (show) {
+        zzzRef.current.position.y = 2.05 + Math.sin(t * 1.8) * 0.08;
+      }
     }
   });
 
   return (
     <group position={[0, -0.15, 0]}>
-
       {/* BODY / BELLY */}
-      <AnimatedPart name="belly" onPartClick={onPartClick}>
+      <AnimatedPart name="belly" onPartClick={handlePartClick}>
         <Ball position={[0, -0.55, 0]} scale={[0.78, 0.95, 0.62]} />
       </AnimatedPart>
 
       {/* FEET */}
       {[-1, 1].map((side) => (
-        <AnimatedPart key={side} name="foot" onPartClick={onPartClick}>
+        <AnimatedPart key={side} name="foot" onPartClick={handlePartClick}>
           <Ball
             position={[side * 0.48, -1.5, 0.12]}
             scale={[0.4, 0.32, 0.48]}
@@ -292,19 +492,26 @@ function Teddy({
 
       {/* HEAD */}
       <group ref={headRef} position={[0, 0.72, 0.05]}>
-        <AnimatedPart name="head" onPartClick={onPartClick}>
+        <AnimatedPart name="head" onPartClick={handlePartClick}>
           <Ball position={[0, 0, 0]} scale={[0.93, 0.9, 0.76]} />
 
           {/* EYES */}
           {[-1, 1].map((side) => (
-            <group key={side}>
+            <group
+              key={side}
+              position={[side * 0.32, 0.1, 0.72]}
+              ref={(el) => {
+                if (side === -1) leftEyeRef.current = el;
+                else rightEyeRef.current = el;
+              }}
+            >
               <Ball
-                position={[side * 0.32, 0.1, 0.72]}
+                position={[0, 0, 0]}
                 scale={[0.075, 0.095, 0.055]}
                 color="#302B35"
               />
               <Ball
-                position={[side * 0.32 + 0.022, 0.135, 0.767]}
+                position={[0.022, 0.035, 0.047]}
                 scale={[0.023, 0.027, 0.015]}
                 color="#FFFFFF"
               />
@@ -337,19 +544,27 @@ function Teddy({
 
           {/* CHEEKS */}
           {[-1, 1].map((side) => (
-            <Ball
+            <group
               key={side}
               position={[side * 0.53, -0.35, 0.64]}
-              scale={[0.13, 0.065, 0.025]}
-              color="#FF91AD"
-            />
+              ref={(el) => {
+                if (side === -1) leftCheekRef.current = el;
+                else rightCheekRef.current = el;
+              }}
+            >
+              <Ball
+                position={[0, 0, 0]}
+                scale={[0.13, 0.065, 0.025]}
+                color="#FF91AD"
+              />
+            </group>
           ))}
         </AnimatedPart>
       </group>
 
       {/* EARS */}
       {[-1, 1].map((side) => (
-        <AnimatedPart key={side} name="ear" onPartClick={onPartClick}>
+        <AnimatedPart key={side} name="ear" onPartClick={handlePartClick}>
           <Ball
             position={[side * 0.72, 1.45, 0]}
             scale={[0.32, 0.36, 0.28]}
@@ -364,7 +579,7 @@ function Teddy({
 
       {/* HANDS */}
       {[-1, 1].map((side) => (
-        <AnimatedPart key={side} name="hand" onPartClick={onPartClick}>
+        <AnimatedPart key={side} name="hand" onPartClick={handlePartClick}>
           <mesh
             position={[side * 0.62, -0.53, 0.65]}
             rotation={[0, 0, side * 0.65]}
@@ -375,6 +590,20 @@ function Teddy({
           </mesh>
         </AnimatedPart>
       ))}
+
+      {/* Zzz sleeping text */}
+      <group ref={zzzRef} position={[0.3, 2.05, 0]} visible={false}>
+        <Text
+          fontSize={0.22}
+          color="#FFE477"
+          anchorX="center"
+          anchorY="middle"
+          outlineWidth={0.008}
+          outlineColor="#B8860B"
+        >
+          Zzz
+        </Text>
+      </group>
 
       <Heart heartExpanding={heartExpanding} />
       <BackStartButton onStart={onStart} onEnd={onEnd} />
@@ -401,7 +630,6 @@ export default function Intro({
         <Teddy
           onStart={onStart}
           onEnd={onEnd}
-
           onPartClick={onPartClick}
           isTalking={isTalking}
           heartExpanding={heartExpanding}

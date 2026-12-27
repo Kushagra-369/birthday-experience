@@ -1,4 +1,3 @@
-
 import { useEffect, useMemo, useRef, useState } from "react";
 import type { RefObject } from "react";
 import { Canvas, useFrame } from "@react-three/fiber";
@@ -30,6 +29,7 @@ export default function Celebration({
   const [sound, setSound] = useState(true);
   const [candlesBlown, setCandlesBlown] = useState(false);
   const [speaking, setSpeaking] = useState(false);
+  const [cakeBites, setCakeBites] = useState(0);
   const timers = useRef<number[]>([]);
 
   const later = (callback: () => void, delay: number) => {
@@ -80,12 +80,17 @@ export default function Celebration({
     later(() => setStage("fireworks"), 1800);
   };
 
+  const takeCakeBite = () => {
+    setCakeBites((value) => Math.min(3, value + 1));
+  };
+
   const restart = () => {
     timers.current.forEach(window.clearTimeout);
     timers.current = [];
     window.speechSynthesis?.cancel();
     setCandlesBlown(false);
     setSpeaking(false);
+    setCakeBites(0);
     setStage("intro");
   };
 
@@ -122,7 +127,12 @@ export default function Celebration({
             color="#f5d6ad"
           />
 
-          <Scene stage={stage} candlesBlown={candlesBlown} />
+          <Scene
+            stage={stage}
+            candlesBlown={candlesBlown}
+            cakeBites={cakeBites}
+            onCakeBite={takeCakeBite}
+          />
         </Canvas>
       </div>
 
@@ -594,9 +604,13 @@ export default function Celebration({
 function Scene({
   stage,
   candlesBlown,
+  cakeBites,
+  onCakeBite,
 }: {
   stage: Stage;
   candlesBlown: boolean;
+  cakeBites: number;
+  onCakeBite: () => void;
 }) {
   useFrame(({ camera }) => {
     camera.position.x = THREE.MathUtils.lerp(camera.position.x, 0, 0.035);
@@ -613,7 +627,9 @@ function Scene({
         <CakeScene cutting={stage === "cut"} />
       )}
 
-      {stage === "teddy" && <ServingScene />}
+      {stage === "teddy" && (
+        <ServingScene cakeBites={cakeBites} onCakeBite={onCakeBite} />
+      )}
 
       {stage === "candles" && (
         <CakeScene candlesBlown={candlesBlown} />
@@ -888,7 +904,13 @@ function Flame({ position }: { position: [number, number, number] }) {
 
 /* ================= TEDDY SERVING ANIMATION ================= */
 
-function ServingScene() {
+function ServingScene({
+  cakeBites,
+  onCakeBite,
+}: {
+  cakeBites: number;
+  onCakeBite: () => void;
+}) {
   const teddy = useRef<THREE.Group>(null);
   const servingArm = useRef<THREE.Group>(null);
   const time = useRef(0);
@@ -964,7 +986,11 @@ function ServingScene() {
         position={[-0.85, -1.05, -3.2]}
         scale={0.72}
       >
-        <TeddyModel servingArm={servingArm} />
+        <TeddyModel
+          servingArm={servingArm}
+          cakeBites={cakeBites}
+          onCakeBite={onCakeBite}
+        />
       </group>
     </group>
   );
@@ -972,8 +998,12 @@ function ServingScene() {
 
 function TeddyModel({
   servingArm,
+  cakeBites,
+  onCakeBite,
 }: {
   servingArm: RefObject<THREE.Group | null>;
+  cakeBites: number;
+  onCakeBite: () => void;
 }) {
   return (
     <group>
@@ -1083,9 +1113,101 @@ function TeddyModel({
         </mesh>
 
         {/* Actual cake piece held on top of the paw */}
-        <HeldCakePiece position={[0.85, 0.1, 0.7]} />
+        <HeldCakePiece
+          position={[0.85, 0.1, 0.7]}
+          bites={cakeBites}
+          onBite={onCakeBite}
+        />
       </group>
     </group>
+  );
+}
+
+/* ================= INTERACTIVE HELD CAKE PIECE ================= */
+
+const CAKE_SEGMENT_CENTERS = [-0.4, 0, 0.4] as const;
+
+function createCakeLayerGeometry({
+  width,
+  height,
+  depth,
+  notch,
+}: {
+  width: number;
+  height: number;
+  depth: number;
+  notch?: { y: number; radius: number };
+}) {
+  const shape = new THREE.Shape();
+  const w = width / 2;
+  const h = height / 2;
+
+  shape.moveTo(-w, -h);
+  shape.lineTo(w, -h);
+
+  if (notch) {
+    const radius = Math.min(notch.radius, h * 0.9);
+    const notchY = THREE.MathUtils.clamp(notch.y, -h + radius, h - radius);
+
+    shape.lineTo(w, notchY - radius);
+    shape.absarc(w, notchY, radius, -Math.PI / 2, Math.PI / 2, true);
+    shape.lineTo(w, h);
+  } else {
+    shape.lineTo(w, h);
+  }
+
+  shape.lineTo(-w, h);
+  shape.closePath();
+
+  return new THREE.ExtrudeGeometry(shape, {
+    depth,
+    bevelEnabled: false,
+    curveSegments: 24,
+  });
+}
+
+function CakeLayer({
+  width,
+  height,
+  depth,
+  y,
+  color,
+  roughness,
+  notchY,
+  notchRadius,
+}: {
+  width: number;
+  height: number;
+  depth: number;
+  y: number;
+  color: string;
+  roughness: number;
+  notchY?: number;
+  notchRadius?: number;
+}) {
+  const geometry = useMemo(() => {
+    const hasNotch =
+      typeof notchRadius === "number" && notchRadius > 0;
+
+    return createCakeLayerGeometry({
+      width,
+      height,
+      depth,
+      notch: hasNotch
+        ? { y: notchY ?? 0, radius: notchRadius }
+        : undefined,
+    });
+  }, [width, height, depth, notchY, notchRadius]);
+
+  return (
+    <mesh
+      geometry={geometry}
+      position={[0, y, -depth / 2]}
+      castShadow
+      receiveShadow
+    >
+      <meshStandardMaterial color={color} roughness={roughness} />
+    </mesh>
   );
 }
 
@@ -1093,44 +1215,138 @@ function TeddyModel({
    It moves and grows with the teddy, then with the extended hand. */
 function HeldCakePiece({
   position,
+  bites,
+  onBite,
 }: {
   position: [number, number, number];
+  bites: number;
+  onBite: () => void;
 }) {
+  const segmentRefs = useRef<Array<THREE.Group | null>>([
+    null,
+    null,
+    null,
+  ]);
+
+  useEffect(() => {
+    return () => {
+      document.body.style.cursor = "auto";
+    };
+  }, []);
+
+  useFrame((_, delta) => {
+    segmentRefs.current.forEach((segment, index) => {
+      if (!segment) return;
+
+      // Rightmost segment is eaten first, then middle, then left.
+      const target = bites > 2 - index ? 0 : 1;
+      const next = THREE.MathUtils.damp(
+        segment.scale.x,
+        target,
+        7,
+        delta
+      );
+
+      segment.scale.set(next, next, next);
+      segment.visible = target === 1 || next > 0.01;
+    });
+  });
+
   return (
     <group
       position={position}
       rotation={[0.05, -0.2, -0.08]}
       scale={1.45}
+      onClick={(event) => {
+        event.stopPropagation();
+
+        if (bites >= 3) return;
+
+        onBite();
+
+        if (bites === 2) {
+          document.body.style.cursor = "auto";
+        }
+      }}
+      onPointerOver={(event) => {
+        event.stopPropagation();
+
+        if (bites < 3) {
+          document.body.style.cursor = "pointer";
+        }
+      }}
+      onPointerOut={(event) => {
+        event.stopPropagation();
+        document.body.style.cursor = "auto";
+      }}
     >
-      {/* Sponge */}
-      <mesh castShadow>
-        <boxGeometry args={[1.2, 0.38, 0.95]} />
-        <meshStandardMaterial color="#c98569" roughness={0.55} />
-      </mesh>
+      {CAKE_SEGMENT_CENTERS.map((center, index) => {
+        const hasNotch =
+          (bites === 1 && index === 1) ||
+          (bites === 2 && index === 0);
 
-      {/* Cream layer */}
-      <mesh position={[0, 0.21, 0]}>
-        <boxGeometry args={[1.22, 0.12, 0.97]} />
-        <meshStandardMaterial color="#fff0df" roughness={0.4} />
-      </mesh>
+        return (
+          <group
+            key={index}
+            ref={(segment) => {
+              segmentRefs.current[index] = segment;
+            }}
+            position={[center, 0, 0]}
+          >
+            {/* Sponge */}
+            <CakeLayer
+              width={0.4}
+              height={0.38}
+              depth={0.95}
+              y={0}
+              color="#c98569"
+              roughness={0.55}
+              notchY={0}
+              notchRadius={hasNotch ? 0.09 : undefined}
+            />
 
-      {/* Frosting */}
-      <mesh position={[0, 0.34, 0]}>
-        <boxGeometry args={[1.25, 0.14, 1]} />
-        <meshStandardMaterial color="#f9dfd0" roughness={0.35} />
-      </mesh>
+            {/* Cream layer */}
+            <CakeLayer
+              width={0.4}
+              height={0.12}
+              depth={0.97}
+              y={0.21}
+              color="#fff0df"
+              roughness={0.4}
+              notchY={0}
+              notchRadius={hasNotch ? 0.09 : undefined}
+            />
 
-      {/* Cherry */}
-      <mesh position={[0.1, 0.53, 0]}>
-        <sphereGeometry args={[0.18, 28, 28]} />
-        <meshStandardMaterial color="#bd536a" roughness={0.3} />
-      </mesh>
+            {/* Frosting */}
+            <CakeLayer
+              width={0.4}
+              height={0.14}
+              depth={1}
+              y={0.34}
+              color="#f9dfd0"
+              roughness={0.35}
+              notchY={0}
+              notchRadius={hasNotch ? 0.09 : undefined}
+            />
 
-      {/* Cream decoration */}
-      <mesh position={[-0.38, 0.45, 0.12]}>
-        <sphereGeometry args={[0.09, 20, 20]} />
-        <meshStandardMaterial color="#fff4e9" />
-      </mesh>
+            {/* Cherry on the middle segment */}
+            {index === 1 && (
+              <mesh position={[0.1, 0.53, 0]}>
+                <sphereGeometry args={[0.18, 28, 28]} />
+                <meshStandardMaterial color="#bd536a" roughness={0.3} />
+              </mesh>
+            )}
+
+            {/* Cream decoration on the left segment */}
+            {index === 0 && (
+              <mesh position={[0.02, 0.45, 0.12]}>
+                <sphereGeometry args={[0.09, 20, 20]} />
+                <meshStandardMaterial color="#fff4e9" />
+              </mesh>
+            )}
+          </group>
+        );
+      })}
     </group>
   );
 }
