@@ -211,6 +211,13 @@ export default function Memories({ name, onContinue }: MemoriesProps) {
     [requestedName]
   );
 
+  const albumPerson: PersonMemory = person ?? {
+    name: "A Friend",
+    subtitle: "A place for little memories",
+    message: "Every little moment deserves a place to be remembered.",
+    photos: ["", "", "", ""],
+  };
+
   const [activePhoto, setActivePhoto] = useState<number | null>(null);
   const [exploredPhotos, setExploredPhotos] = useState<Set<number>>(
     () => new Set()
@@ -226,9 +233,8 @@ export default function Memories({ name, onContinue }: MemoriesProps) {
   });
   const prevAllExploredRef = useRef(false);
 
-  const allExplored = person
-    ? exploredPhotos.size >= person.photos.length
-    : false;
+  const allExplored = !!person &&
+    exploredPhotos.size >= albumPerson.photos.length;
 
   useEffect(() => {
     setActivePhoto(null);
@@ -311,20 +317,14 @@ export default function Memories({ name, onContinue }: MemoriesProps) {
     };
   }, [activePhoto, person, surpriseOpen]);
 
-  if (!person) {
-    return (
-      <main className="memory-page memory-error">
-        <Sparkles size={28} />
-        <h1>This memory album is hiding...</h1>
-        <p>We couldn't find a collection for this birthday link.</p>
-      </main>
-    );
-  }
 
-  const otherPhotos = person.photos.slice(1);
+
+  const otherPhotos = albumPerson.photos.slice(1);
   const closePhoto = () => setActivePhoto(null);
 
   const handleEnvelopeClick = () => {
+    if (!person) return;
+    if (envelopeOpening) return;
     // Envelope is a photo envelope. It ALWAYS reveals person.photos[0].
     // Guards prevent double timers or firing while a modal transition is in flight.
     if (envelopeOpening) return;
@@ -420,7 +420,8 @@ export default function Memories({ name, onContinue }: MemoriesProps) {
                   }
                 }}
                 onClick={() => {
-                  if (envelopeOpening) return;
+                  if (!person || envelopeOpening) return;
+
                   const { index: draggedIndex, time } = lastDragRef.current;
                   if (draggedIndex === index && Date.now() - time < 250) {
                     lastDragRef.current = { index: -1, time: 0 };
@@ -430,13 +431,20 @@ export default function Memories({ name, onContinue }: MemoriesProps) {
                 }}
                 aria-label={`Open memory ${index + 2}`}
               >
-                <div className="scattered-image">
-                  <img
-                    src={photo}
-                    alt={`${person.name} memory ${index + 2}`}
-                    loading="eager"
-                    draggable={false}
-                  />
+                <div className={`scattered-image ${!photo ? "empty-memory-frame" : ""}`}>
+                  {photo ? (
+                    <img
+                      src={photo}
+                      alt={`${albumPerson.name} memory ${index + 2}`}
+                      loading="eager"
+                      draggable={false}
+                    />
+                  ) : (
+                    <div className="empty-frame-content">
+                      <Heart size={25} />
+                      <span>A memory<br />waiting to happen</span>
+                    </div>
+                  )}
                 </div>
 
                 <div className="scattered-caption">
@@ -501,20 +509,25 @@ export default function Memories({ name, onContinue }: MemoriesProps) {
           </AnimatePresence>
 
           <button
-            className={`envelope ${
-              envelopeOpening || activePhoto === 0 ? "envelope-open" : ""
-            } ${allExplored ? "envelope-unlocked" : ""} ${
-              justUnlocked ? "envelope-just-unlocked" : ""
-            }`}
+            className={`envelope ${envelopeOpening || activePhoto === 0 ? "envelope-open" : ""
+              } ${allExplored ? "envelope-unlocked" : ""} ${justUnlocked ? "envelope-just-unlocked" : ""
+              }`}
             onClick={handleEnvelopeClick}
             aria-label="Open the special photo inside the envelope"
           >
             <div className="envelope-back">
-              <div className="envelope-inner-photo">
-                <img
-                  src={person.photos[0]}
-                  alt={`${person.name}'s special photo`}
-                />
+              <div className={`envelope-inner-photo ${!albumPerson.photos[0] ? "empty-memory-frame" : ""}`}>
+                {albumPerson.photos[0] ? (
+                  <img
+                    src={albumPerson.photos[0]}
+                    alt={`${albumPerson.name}'s special photo`}
+                  />
+                ) : (
+                  <div className="empty-frame-content">
+                    <Heart size={25} />
+                    <span>Your memory<br />goes here</span>
+                  </div>
+                )}
               </div>
             </div>
 
@@ -536,7 +549,7 @@ export default function Memories({ name, onContinue }: MemoriesProps) {
             <strong>Click to open</strong>
             {exploredPhotos.size > 0 && (
               <span className="explore-progress">
-                {exploredPhotos.size} / {person.photos.length} found
+                {exploredPhotos.size} / {albumPerson.photos.length} found
               </span>
             )}
           </div>
@@ -558,11 +571,11 @@ export default function Memories({ name, onContinue }: MemoriesProps) {
       <section className="memory-bottom">
         <div className="memory-person">
           <span className="bottom-eyebrow">THIS LITTLE COLLECTION BELONGS TO</span>
-          <h2>{person.name}</h2>
-          <p>{person.subtitle}</p>
+          <h2>{albumPerson.name}</h2>
+          <p>{albumPerson.subtitle}</p>
           <div className="memory-count">
-            {person.photos.length}{" "}
-            {person.photos.length === 1 ? "memory" : "memories"}
+            {person ? albumPerson.photos.length : 0}{" "}
+            {albumPerson.photos.length === 1 ? "memory" : "memories"}
             <Heart size={13} />
           </div>
         </div>
@@ -572,7 +585,7 @@ export default function Memories({ name, onContinue }: MemoriesProps) {
             <Sparkles size={18} />
             <h3>A little reminder...</h3>
           </div>
-          <p>{person.message}</p>
+          <p>{albumPerson.message}</p>
           <span>MADE OF LITTLE MOMENTS, KEPT FOREVER.</span>
         </div>
 
@@ -596,7 +609,7 @@ export default function Memories({ name, onContinue }: MemoriesProps) {
       </footer>
 
       <AnimatePresence>
-        {activePhoto !== null && (
+        {activePhoto !== null && person && (
           <motion.div
             className="photo-reveal-overlay"
             initial={{ opacity: 0 }}
@@ -622,18 +635,18 @@ export default function Memories({ name, onContinue }: MemoriesProps) {
             >
               <div className="revealed-photo">
                 <img
-                  src={person.photos[activePhoto]}
-                  alt={`${person.name} memory`}
+                  src={albumPerson.photos[activePhoto]}
+                  alt={`${albumPerson.name} memory`}
                 />
               </div>
 
               <div className="revealed-message">
                 <Sparkles size={20} />
                 <span className="revealed-eyebrow">A LITTLE MEMORY FOR YOU</span>
-                <h2>{person.name}</h2>
+                <h2>{albumPerson.name}</h2>
                 <p>
                   {activePhoto === 0
-                    ? person.message
+                    ? albumPerson.message
                     : captions[(activePhoto - 1) % captions.length]}
                 </p>
                 <span className="revealed-signature">KEPT WITH LOVE ♡</span>
@@ -649,7 +662,7 @@ export default function Memories({ name, onContinue }: MemoriesProps) {
       </AnimatePresence>
 
       <AnimatePresence>
-        {surpriseOpen && (
+        {surpriseOpen && person && (
           <motion.div
             className="surprise-overlay"
             initial={{ opacity: 0 }}
@@ -1055,6 +1068,35 @@ export default function Memories({ name, onContinue }: MemoriesProps) {
         .envelope-open .envelope-seal {
           opacity: 0;
         }
+
+        .empty-memory-frame {
+  display: grid;
+  place-items: center;
+  background:
+    linear-gradient(145deg, rgba(255, 235, 245, 0.10), rgba(200, 160, 190, 0.08)),
+    rgba(35, 24, 40, 0.85);
+  border: 1px dashed rgba(232, 179, 200, 0.55);
+}
+
+.empty-frame-content {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 12px;
+  width: 100%;
+  height: 100%;
+  color: #d9a8c0;
+  text-align: center;
+  font: italic 11px/1.6 Georgia, serif;
+  letter-spacing: 0.3px;
+  pointer-events: none;
+}
+
+.empty-frame-content svg {
+  opacity: 0.8;
+  filter: drop-shadow(0 0 8px rgba(232, 179, 200, 0.5));
+}
 
         .envelope-unlocked .envelope-seal {
           background: #e8b3c8;
