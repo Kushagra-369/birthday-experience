@@ -139,13 +139,15 @@ const people: PersonMemory[] = [
     subtitle: "A page of its own",
     message: "A little collection of moments that deserve to be remembered, appreciated and revisited.",
     photos: [
+      "https://res.cloudinary.com/dzrvibnxs/image/upload/v1798462255/ebec1bf3-b5d5-480e-a16d-e37a5f97ce7a_g9eucv.jpg",
       "https://res.cloudinary.com/dzrvibnxs/image/upload/v1798230723/Screenshot_From_2026-12-26_02-01-49_fdeobb.png",
       "https://res.cloudinary.com/dzrvibnxs/image/upload/v1798230739/Screenshot_From_2026-12-26_02-02-13_ur30x5.png",
       "https://res.cloudinary.com/dzrvibnxs/image/upload/v1798230762/Screenshot_From_2026-12-26_02-02-33_dgupjs.png",
       "https://res.cloudinary.com/dzrvibnxs/image/upload/v1798276886/Screenshot_From_2026-12-26_14-50-48_mucdic.png",
       "https://res.cloudinary.com/dzrvibnxs/image/upload/v1798355405/Screenshot_From_2026-12-27_12-39-55_v9yvfe.png",
       "https://res.cloudinary.com/dzrvibnxs/image/upload/v1798355462/Screenshot_From_2026-12-27_12-40-49_nwp4s5.png",
-      "https://res.cloudinary.com/dzrvibnxs/image/upload/v1798355651/Screenshot_From_2026-12-27_12-44-00_qixaxu.png"
+      "https://res.cloudinary.com/dzrvibnxs/image/upload/v1798355651/Screenshot_From_2026-12-27_12-44-00_qixaxu.png",
+      "https://res.cloudinary.com/dzrvibnxs/image/upload/v1798462254/87811f10-df59-49ee-b98c-2d71bb5850af_iwqgyj.jpg"
     ],
   },
   {
